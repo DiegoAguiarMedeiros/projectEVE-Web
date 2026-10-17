@@ -18,8 +18,9 @@ import { useDeleteProcessedIncomes } from "src/hooks/mutations/processed-incomes
 import { useDeleteAllProcessedIncomes } from "src/hooks/mutations/processed-incomes/useDeleteAllProcessedIncomes";
 import { Envelopes } from "src/types/Envelopes";
 import { useTranslation } from "react-i18next";
-import { fCurrency } from "src/utils/format-number";
+import { fCurrency, fNumber } from "src/utils/format-number";
 import { labelDisplayedRows } from "src/components/labelDisplayedRows/LabelDisplayedRows";
+import { useCurrency } from "src/hooks/useCurrency";
 
 
 type IncomeTableProps = {
@@ -32,6 +33,7 @@ export function IncomeTable({ processedIncomes, totalProcessedIncomes, table, en
     const { t, i18n } = useTranslation();
     const { formatDate } = useDateFormat();
 
+    const { symbol } = useCurrency();
     const {
         month,
         year,
@@ -58,7 +60,6 @@ export function IncomeTable({ processedIncomes, totalProcessedIncomes, table, en
     const IncomeRow = (row: ProcessedIncomes, deleteIncome: (id: string) => void) => {
         const { id } = row;
 
-
         const handleDeleteIncome = () => {
             deleteIncome(id)
         }
@@ -78,7 +79,7 @@ export function IncomeTable({ processedIncomes, totalProcessedIncomes, table, en
             key={id}
             selected={table.selected.includes(id)}
             onSelectRow={() => table.onSelectRow(id)}
-            rowKeys={[description, fCurrency(totalIncomeProcessed), formatDate(`${incomeYear}-${incomeMonth}-${incomeDay}`), envelopeLabel]}
+            rowKeys={[description, `${symbol} ${fNumber(totalIncomeProcessed, { minimumFractionDigits: 2 })}`, formatDate(`${incomeYear}-${incomeMonth}-${incomeDay}`), envelopeLabel]}
             form={<IncomeForm envelopes={envelopes}
                 data={row}
                 buttonIcon={<Iconify icon="solar:pen-bold" />}

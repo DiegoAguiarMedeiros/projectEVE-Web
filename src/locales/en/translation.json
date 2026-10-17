@@ -297,8 +297,12 @@
       "percentage": "Percentage: {{count}}%",
       "salary_value": "of {{value}}",
       "value_input": "Amount",
+      "max_value": "Maximum: {{value}}",
+      "max_value_exceeded": "You can't enter an amount above {{value}}.",
+      "allocation_full": "100% allocated",
       "allocation_remaining": "{{count}}% remaining for allocation",
       "allocation_exceeded": "Exceeded maximum by {{count}}%",
+      "below_minimum_amount": "The amount allocated to this envelope is below the required minimum of {{amount}}.",
       "save": "Save",
       "validation": {
         "name_required": "Name is required"

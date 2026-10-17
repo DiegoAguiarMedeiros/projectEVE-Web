@@ -34,12 +34,12 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
         if (externalOpen) setOpen(true);
     }, [externalOpen]);
 
-    const envelopeId = envelopes.filter(envelope => envelope.name === "debts")[0]
-    const [description, setDescription] = useState(data ? data.description : "");
-    const [amount, setAmount] = useState(data ? data.amount : "");
-    const [installmentsTotal, setInstallmentsTotal] = useState(data ? data.installmentsTotal : "");
-    const [installmentsPaid, setInstallmentsPaid] = useState(data ? data.installmentsPaid : "");
-    const [paymentDay, setPaymentDay] = useState(data ? data.paymentDay : "");
+    const envelopeId = envelopes.find(envelope => envelope.name === "debts")?.id;
+    const [description, setDescription] = useState<string>(data ? data.description : "");
+    const [amount, setAmount] = useState<string>(data ? data.amount : "");
+    const [installmentsTotal, setInstallmentsTotal] = useState<string>(data ? data.installmentsTotal : "");
+    const [installmentsPaid, setInstallmentsPaid] = useState<string>(data ? data.installmentsPaid : "");
+    const [paymentDay, setPaymentDay] = useState<string>(data ? data.paymentDay : "");
 
     const [errorDescription, setErrorDescription] = useState<string | null>(null);
     const [errorAmount, setErrorAmount] = useState<string | null>(null);
@@ -60,8 +60,6 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
         setErrorPaymentDay(null)
         setError(null)
     };
-
-
 
     const [isPending, setIsPending] = useState(false);
     const [error, setError] = useState<Error | null>(null);
@@ -110,7 +108,7 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
     const handleSubmit = async () => {
         if (validateDescription() && validateAmount()) {
             await submitAction({
-                envelopeId: envelopeId.id,
+                envelopeId,
                 description,
                 amount,
                 installmentsTotal,
@@ -122,6 +120,7 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
     };
 
     const validateDescription = useCallback(() => {
+
         if (!description.trim()) {
             setErrorDescription(t('settings.debt.validation.description_required'));
             return false;
@@ -131,7 +130,7 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
     }, [description, t]);
 
     const validateAmount = useCallback(() => {
-        if (!amount.trim()) {
+        if (!`${amount}`.trim()) {
             setErrorAmount(t('settings.debt.validation.amount_required'));
             return false;
         }
@@ -196,15 +195,15 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
             openButton={externalOpen !== undefined
                 ? <></>
                 : !buttonIcon
-                ?
-                <Button variant="contained" color="primary" onClick={handleOpen}  >{buttonLabel}</Button>
-                :
-                <Button
-                    style={{ display: "flex", gap: "16px", background: "none", border: "none", cursor: "pointer", margin: 0, padding: 0 }}
-                    onClick={handleOpen}
-                >
-                    {buttonIcon}{buttonLabel === 'common.add' ? t('common.add') : buttonLabel === 'common.edit' ? t('common.edit') : buttonLabel}
-                </Button>
+                    ?
+                    <Button variant="contained" color="primary" onClick={handleOpen}  >{buttonLabel}</Button>
+                    :
+                    <Button
+                        style={{ display: "flex", gap: "16px", background: "none", border: "none", cursor: "pointer", margin: 0, padding: 0 }}
+                        onClick={handleOpen}
+                    >
+                        {buttonIcon}{buttonLabel === 'common.add' ? t('common.add') : buttonLabel === 'common.edit' ? t('common.edit') : buttonLabel}
+                    </Button>
             }
 
             okButton={<Button type="submit" variant="contained" color="primary" onClick={handleSubmit} disabled={isPending} loading={isPending}>{data ? t('common.save') : t('common.add')}</Button>

@@ -299,8 +299,12 @@
       "percentage": "Porcentaje: {{count}}%",
       "salary_value": "de {{value}}",
       "value_input": "Valor",
+      "max_value": "Máximo: {{value}}",
+      "max_value_exceeded": "No puedes ingresar un valor superior a {{value}}.",
+      "allocation_full": "100% asignado",
       "allocation_remaining": "Faltan {{count}}% para la asignación",
       "allocation_exceeded": "Excedió {{count}}% del máximo",
+      "below_minimum_amount": "El monto asignado a este sobre está por debajo del mínimo necesario de {{amount}}.",
       "save": "Guardar",
       "validation": {
         "name_required": "Nombre es obligatorio"

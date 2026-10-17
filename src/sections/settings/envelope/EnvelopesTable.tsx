@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
-import { Box, Typography, useMediaQuery, useTheme } from "@mui/material";
-import { _timeline } from "src/_mock/_data";
-import { useQuery } from "@tanstack/react-query";
+import { Box,  useMediaQuery, useTheme } from "@mui/material";
 import Badges from "src/components/badge/badge";
 import { Envelopes } from "src/types/Envelopes";
 import SkeletonLoading from "src/components/skeleton/SkeletonLoading";
@@ -12,7 +10,7 @@ import { useTranslation } from "react-i18next";
 
 
 type EnvelopesProps = {
-    envelopes: Envelopes[]
+    readonly envelopes: Envelopes[]
 }
 
 export function EnvelopesTable({ envelopes }: EnvelopesProps) {
@@ -26,16 +24,17 @@ export function EnvelopesTable({ envelopes }: EnvelopesProps) {
     const handleOpen = () => setOpen(true);
     const handleClose = () => setOpen(false);
     const [envelopeActive, setEnvelopeActive] = useState<Envelopes>(envelopes ? envelopes[0] : {} as Envelopes);
-    const [envelopeAlocation, setEnvelopeAllocation] = useState(0);
+    const [envelopeAllocation, setEnvelopeAllocation] = useState(0);
 
 
     const handleActiveEnvelope = (envelope: Envelopes) => {
         setEnvelopeActive(envelope);
         handleOpen()
     }
+
     useEffect(() => {
         if (envelopes) {
-            const totalAllocation = parseFloat(envelopes.reduce((acc, item) => acc + item.percentage, 0).toFixed(2));
+            const totalAllocation = Number.parseFloat(envelopes.reduce((acc, item) => acc + item.percentage, 0).toFixed(2));
             setEnvelopeAllocation(totalAllocation);
         }
     }, [envelopes]);
@@ -63,7 +62,7 @@ export function EnvelopesTable({ envelopes }: EnvelopesProps) {
         }}>
             <Box sx={{ display: "flex", alignItems: "center", p: isMobile ? 2 : 4, justifyContent: "flex-end", gap: 2 }}>
                 <EnvelopeForm data={envelopeActive} buttonLabel={t('common.add')} open={open} handleOpen={handleOpen} handleClose={handleClose} allEnvelopes={envelopes} />
-                <Badges text={envelopeAlocation <= 100 ? t('settings.envelope.allocation_remaining', { count: parseFloat((100 - envelopeAlocation).toFixed(2)) }) : t('settings.envelope.allocation_exceeded', { count: parseFloat((envelopeAlocation - 100).toFixed(2)) })} bgColor={envelopeAlocation <= 100 ? theme.palette.success.main : theme.palette.error.main} />
+                <Badges envelopeAllocation={envelopeAllocation} />
             </Box>
             <Box sx={{
                 display: 'grid',

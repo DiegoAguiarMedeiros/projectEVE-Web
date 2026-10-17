@@ -1,11 +1,10 @@
 import React from 'react';
-import { Edit as EditIcon, Delete as DeleteIcon } from '@mui/icons-material';
-import { Box, Card, Typography, IconButton } from '@mui/material';
+import { Box, Card, Typography } from '@mui/material';
 import { alpha } from "@mui/material/styles";
 import { Envelopes } from 'src/types/Envelopes';
-import { fNumberToCurrency } from 'src/utils/format-number';
 import { useTranslation } from "react-i18next";
-
+import { IncomeStore } from "src/store/useIncomeStore";
+import EnvelopeAlert from './EnvelopeAlert';
 
 interface EnvelopeCardProps {
     envelope: Envelopes;
@@ -15,7 +14,8 @@ interface EnvelopeCardProps {
 export const EnvelopeCard: React.FC<EnvelopeCardProps> = ({ envelope, handleActiveEnvelope }) => {
     const { t } = useTranslation();
     const softenedColor = alpha(envelope.color, 0.7);
-
+    const income = IncomeStore((state) => state.income);
+    const envelopeValue = (envelope.percentage / 100) * income;
     return (<Card
         key={envelope.id}
         sx={{
@@ -40,21 +40,12 @@ export const EnvelopeCard: React.FC<EnvelopeCardProps> = ({ envelope, handleActi
                 {t(envelope.name)}
             </Typography>
             <Box
-                className="actions"
                 sx={{
                     display: 'flex',
                     gap: 1,
-                    opacity: 0,
-                    transition: 'opacity 0.2s'
                 }}
             >
-                {/*
-                <IconButton onClick={() => handleActiveEnvelope(envelope)} size="small">
-                    <EditIcon fontSize="small" />
-                </IconButton>
-                 <IconButton onClick={() => console.log(envelope.id)} size="small" color="error">
-                    <DeleteIcon fontSize="small" />
-                </IconButton> */}
+                {envelope.minAmount && <EnvelopeAlert minAmount={envelope.minAmount} envelopeValue={envelopeValue} />}
             </Box>
         </Box>
 
@@ -92,7 +83,7 @@ export const EnvelopeCard: React.FC<EnvelopeCardProps> = ({ envelope, handleActi
                         textAlign: 'center'
                     }}
                 >
-                    {parseFloat(envelope.percentage.toFixed(2))}%
+                    {Number.parseFloat(envelope.percentage.toFixed(2))}%
                 </Typography>
             </Box>
         </Box>

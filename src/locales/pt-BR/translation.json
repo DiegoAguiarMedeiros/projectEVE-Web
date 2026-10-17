@@ -300,8 +300,12 @@
       "percentage": "Porcentagem: {{count}}%",
       "salary_value": "de {{value}}",
       "value_input": "Valor",
+      "max_value": "Máximo: {{value}}",
+      "max_value_exceeded": "Não é possível inserir um valor acima de {{value}}.",
+      "allocation_full": "100% alocado",
       "allocation_remaining": "Faltam {{count}}% para alocação",
       "allocation_exceeded": "Passou {{count}}% do máximo",
+      "below_minimum_amount": "O valor alocado para este envelope está abaixo do mínimo necessário de {{amount}}.",
       "save": "Salvar",
       "validation": {
         "name_required": "Nome é obrigatório"

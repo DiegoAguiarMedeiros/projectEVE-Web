@@ -19,7 +19,7 @@ export function useTable(): ITable {
 
   const [page, setPage] = useState(0);
   const [orderBy, setOrderBy] = useState("createdAt");
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [selected, setSelected] = useState<string[]>([]);
   const [order, setOrder] = useState<"asc" | "desc">("desc");
 

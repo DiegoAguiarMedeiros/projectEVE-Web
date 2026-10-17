@@ -6,11 +6,12 @@ import { Incomes } from "src/types/Incomes";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "src/hooks/useCurrency";
 import { ItemRow } from "src/components/itemList/ItemList";
+import { fNumber } from "src/utils/format-number";
 
 type IncomeItemProps = {
-    income: Incomes;
-    onDelete: (id: string) => void;
-    hideDivider?: boolean;
+    readonly income: Incomes;
+    readonly onDelete: (id: string) => void;
+    readonly hideDivider?: boolean;
 };
 
 export function IncomeItem({ income, onDelete, hideDivider }: IncomeItemProps) {
@@ -36,7 +37,7 @@ export function IncomeItem({ income, onDelete, hideDivider }: IncomeItemProps) {
                     ),
                     amount: (
                         <Typography variant="subtitle2" fontWeight={700} color="success.main">
-                            {symbol} {amount}
+                            {symbol} {fNumber(amount, { minimumFractionDigits: 2 })}
                         </Typography>
                     ),
                     menuActions: [

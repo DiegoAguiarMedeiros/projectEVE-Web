@@ -15,6 +15,7 @@ import SkeletonLoading from "src/components/skeleton/SkeletonLoading";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "src/hooks/useCurrency";
 import { labelDisplayedRows } from "src/components/labelDisplayedRows/LabelDisplayedRows";
+import { fNumber } from "src/utils/format-number";
 
 
 type IncomeTableProps = {
@@ -50,7 +51,7 @@ export function IncomeTable({ incomes, table }: IncomeTableProps) {
             key={id}
             selected={table.selected.includes(id)}
             onSelectRow={() => table.onSelectRow(id)}
-            rowKeys={[description, `${symbol} ${amount}`, paymentDay]}
+            rowKeys={[description, `${symbol} ${fNumber(amount, { minimumFractionDigits: 2 })}`, paymentDay]}
             form={<FormIncomes
                 data={row}
                 buttonIcon={<Iconify icon="solar:pen-bold" />}

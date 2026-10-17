@@ -8,17 +8,18 @@ import SaveIcon from '@mui/icons-material/Save';
 import { useTranslation } from "react-i18next";
 import { IncomeStore } from "src/store/useIncomeStore";
 import { fCurrency } from "src/utils/format-number";
+import EnvelopeAlert from "./EnvelopeAlert";
 
 
 
 type EnvelopeFormProps = {
-    buttonIcon?: React.ReactNode;
-    buttonLabel: string;
-    data: Envelopes;
-    open: boolean
-    handleOpen: VoidFunction
-    handleClose: VoidFunction
-    allEnvelopes?: Envelopes[];
+    readonly buttonIcon?: React.ReactNode;
+    readonly buttonLabel: string;
+    readonly data: Envelopes;
+    readonly open: boolean
+    readonly handleOpen: VoidFunction
+    readonly handleClose: VoidFunction
+    readonly allEnvelopes?: Envelopes[];
 }
 
 export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, handleClose, allEnvelopes }: EnvelopeFormProps) {
@@ -36,9 +37,11 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
         .filter(e => e.id !== data?.id)
         .reduce((s, e) => s + e.percentage, 0);
     const maxPercentage = Math.max(0, 100 - usedByOthers);
-    const availablePercentage = parseFloat(maxPercentage.toFixed(2));
+    const availablePercentage = Number.parseFloat(maxPercentage.toFixed(2));
 
     const computedValue = (percentage / 100) * income;
+    const maxValue = Number(((maxPercentage / 100) * income).toFixed(2));
+    const isValueAboveMax = !isDebts && Number(valueInput || 0) > maxValue;
 
     useEffect(() => {
         if (data) {
@@ -69,7 +72,7 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
 
     const handleValueInputChange = (rawValue: string) => {
         setValueInput(rawValue);
-        const parsed = parseFloat(rawValue);
+        const parsed = Number.parseFloat(rawValue);
         if (!Number.isNaN(parsed) && income > 0) {
             const newPercentage = Math.min(maxPercentage, Math.max(0, (parsed / income) * 100));
             setPercentage(newPercentage);
@@ -102,6 +105,8 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
     };
 
     const handleSubmit = async () => {
+        if (isValueAboveMax) return;
+
         await submitAction({
             id: data?.id,
             name: data?.name,
@@ -109,6 +114,7 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
             percentage,
         });
     }
+    console.log('data', data)
 
     return (
 
@@ -116,7 +122,7 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
             open={open}
             handleClose={handleClose}
             handleOpen={handleOpen}
-            okButton={<Button type="submit" variant="outlined" color="primary" onClick={handleSubmit} disabled={isPending || (!isDebts && parseFloat((percentage + usedByOthers).toFixed(2)) > 100)} startIcon={<SaveIcon sx={{ fontSize: 20 }} />}>{t('settings.envelope.save')}</Button>
+            okButton={<Button type="submit" variant="outlined" color="primary" onClick={handleSubmit} disabled={isPending || isValueAboveMax || (!isDebts && Number.parseFloat((percentage + usedByOthers).toFixed(2)) > 100)} startIcon={<SaveIcon sx={{ fontSize: 20 }} />}>{t('settings.envelope.save')}</Button>
             }>
 
 
@@ -151,15 +157,12 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
                                     cursor: 'pointer'
                                 }}
                             />
-                            <Typography variant="body2" color="text.secondary">
-                                {color.toUpperCase()}
-                            </Typography>
                         </Box>
                     </Box>
 
                     <Box sx={{ flex: '1 0 0', display: 'flex', flexDirection: 'column', gap: 2 }}>
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <Typography variant="subtitle2">{t('settings.envelope.percentage', { count: parseFloat(percentage.toFixed(2)) })}</Typography>
+                            <Typography variant="subtitle2">{t('settings.envelope.percentage', { count: Number.parseFloat(percentage.toFixed(2)) })}</Typography>
                             {!isDebts && <Typography variant="caption" color="text.secondary">{availablePercentage}% disponível</Typography>}
                         </Box>
                         {income > 0 && !isDebts && (
@@ -168,14 +171,16 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
                                 value={valueInput}
                                 onChange={handleValueInputChange}
                                 label={t('settings.envelope.value_input')}
+                                error={isValueAboveMax}
+                                helperText={isValueAboveMax ? t('settings.envelope.max_value_exceeded', { value: fCurrency(maxValue) }) : undefined}
                                 slotProps={{
                                     input: {
                                         endAdornment: (
-                                            <InputAdornment position="end">
-                                                <Typography variant="caption" color="text.secondary">
-                                                    {t('settings.envelope.salary_value', { value: fCurrency(income) })}
-                                                </Typography>
-                                            </InputAdornment>
+                                            data.minAmount ?
+                                                <InputAdornment position="end">
+                                                    <EnvelopeAlert minAmount={data.minAmount} envelopeValue={Number(valueInput)} />
+                                                </InputAdornment>
+                                                : null
                                         ),
                                     },
                                 }}
@@ -205,7 +210,7 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
                                 ])
                             ]}
                             valueLabelDisplay="auto"
-                            valueLabelFormat={(v) => `${parseFloat(v.toFixed(2))}%`}
+                            valueLabelFormat={(v) => `${Number.parseFloat(v.toFixed(2))}%`}
                             sx={{
                                 '& .MuiSlider-thumb': {
                                     bgcolor: color,

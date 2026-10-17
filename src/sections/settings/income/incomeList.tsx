@@ -11,8 +11,8 @@ import AddButton from "src/components/addButton/addButton";
 import { InfiniteList } from "src/components/infiniteList/InfiniteList";
 
 type IncomeListProps = {
-    incomes: Pagination<Incomes> | undefined;
-    table: ITable;
+    readonly incomes: Pagination<Incomes> | undefined;
+    readonly table: ITable;
 };
 
 export function IncomeList({ incomes, table }: IncomeListProps) {

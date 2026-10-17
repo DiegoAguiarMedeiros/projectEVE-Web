@@ -37,7 +37,8 @@ export function CurrencyInput({ value, onChange, onBlur, slotProps, ...props }: 
     const { style } = useNumberFormat();
     const [digits, setDigits] = useState(() => digitsFromValue(value));
     const isFocused = useRef(false);
-
+    const inputSlotProps = typeof slotProps?.input === "function" ? undefined : slotProps?.input;
+    console.log("slotProps", slotProps)
     useEffect(() => {
         if (!isFocused.current) {
             setDigits(digitsFromValue(value));
@@ -60,9 +61,10 @@ export function CurrencyInput({ value, onChange, onBlur, slotProps, ...props }: 
             {...props}
             type="text"
             slotProps={{
-                ...slotProps,
+                ...inputSlotProps,
                 input: {
                     startAdornment: <InputAdornment position="start">{symbol}</InputAdornment>,
+                    endAdornment: <InputAdornment position="end">{inputSlotProps?.endAdornment}</InputAdornment>,
                 },
                 htmlInput: {
                     ...(slotProps?.htmlInput as object),
