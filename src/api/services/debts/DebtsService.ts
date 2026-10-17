@@ -12,6 +12,15 @@ export const createDebts = (data: DebtsPost) =>
 export const listDebts = (params?: GetAllParams) =>
   api.get<Pagination<Debts>>("/debts", { params });
 
+export type DebtSummary = {
+  totalDebt: number;
+  totalPaid: number;
+  totalRemaining: number;
+};
+
+export const getDebtSummary = (month: number, year: number) =>
+  api.get<DebtSummary>("/debts/summary", { params: { month, year } });
+
 export const getDebts = (id: string) =>
   api.get<Debts>(`/debts/${id}`);
 

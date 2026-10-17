@@ -38,7 +38,6 @@ export default function Page() {
     onMonthYearChange()
   }, [onMonthYearChange]);
   useEffect(() => {
-    console.log("month", month, "year", year);
     table.onResetPage()
   }, [ month, year]);
 

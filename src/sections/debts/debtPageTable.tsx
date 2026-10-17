@@ -35,14 +35,16 @@ import { ITable } from "src/sections/shared/useTable";
 import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
 import { getEffectivePaidInstallments, getInstallmentDate } from "./debtUtils";
 import { labelDisplayedRows } from "src/components/labelDisplayedRows/LabelDisplayedRows";
+import { DebtSummary } from "src/api/services/debts/DebtsService";
 
 type DebtPageTableProps = {
     debts: Pagination<Debts> | undefined;
+    debtSummary: DebtSummary | undefined;
     envelopes: Envelopes[];
     table: ITable;
 };
 
-export function DebtPageTable({ debts, envelopes, table }: DebtPageTableProps) {
+export function DebtPageTable({ debts, debtSummary, envelopes, table }: DebtPageTableProps) {
     const { t, i18n } = useTranslation();
     const { symbol } = useCurrency();
     const { month: selectedMonth, year: selectedYear } = SelectedMonthYearStore();
@@ -86,6 +88,7 @@ export function DebtPageTable({ debts, envelopes, table }: DebtPageTableProps) {
         return (
             <CustomTableRow
                 key={id}
+                compact
                 selected={table.selected.includes(id)}
                 onSelectRow={() => table.onSelectRow(id)}
                 rowKeys={[
@@ -122,15 +125,17 @@ export function DebtPageTable({ debts, envelopes, table }: DebtPageTableProps) {
         );
     };
 
-    const allDebts = debts?.data ?? [];
-    const totalDebt = allDebts.reduce((sum, d) => sum + Number(d.amount) * Number(d.installmentsTotal), 0);
-    const totalPaid = allDebts.reduce((sum, d) => {
-        const effectivePaid = getEffectivePaidInstallments(
-            Number(d.installmentsPaid), Number(d.installmentsTotal), selectedMonth, selectedYear
-        );
-        return sum + Number(d.amount) * effectivePaid;
-    }, 0);
-    const totalRemaining = totalDebt - totalPaid;
+    const totalDebt = debtSummary?.totalDebt ?? 0;
+    const totalPaid = debtSummary?.totalPaid ?? 0;
+    const totalRemaining = debtSummary?.totalRemaining ?? 0;
+    const visibleDebts = (debts?.data ?? []).filter((debt) =>
+        getEffectivePaidInstallments(
+            Number(debt.installmentsPaid),
+            Number(debt.installmentsTotal),
+            selectedMonth,
+            selectedYear
+        ) < Number(debt.installmentsTotal)
+    );
 
     return (
         <Box sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
@@ -164,17 +169,17 @@ export function DebtPageTable({ debts, envelopes, table }: DebtPageTableProps) {
 
                 <TableContainer sx={{ overflow: "auto", flex: 1, minHeight: 0 }}>
                     <Table sx={{ minWidth: 800 }}>
-                        {debts && debts.data.length > 0 ? (
+                        {visibleDebts.length > 0 ? (
                             <CustomTableHead
                                 order={table.order}
                                 orderBy={table.orderBy}
-                                rowCount={debts.data.length}
-                                numSelected={table.selected.length}
+                                rowCount={visibleDebts.length}
+                                numSelected={visibleDebts.filter((debt) => table.selected.includes(debt.id)).length}
                                 onSort={table.onSort}
                                 onSelectAllRows={(checked) =>
                                     table.onSelectAllRows(
                                         checked,
-                                        debts.data.map((d) => d.id)
+                                        visibleDebts.map((d) => d.id)
                                     )
                                 }
                                 headLabel={[
@@ -195,10 +200,10 @@ export function DebtPageTable({ debts, envelopes, table }: DebtPageTableProps) {
                                         <SkeletonLoading count={5} height={60} />
                                     </TableCell>
                                 </TableRow>
-                            ) : debts.data.length < 1 ? (
+                            ) : visibleDebts.length < 1 ? (
                                 <TableNoData message={t("debts_page.table.empty")} />
                             ) : (
-                                debts.data.map(renderRow)
+                                visibleDebts.map(renderRow)
                             )}
                         </TableBody>
                     </Table>

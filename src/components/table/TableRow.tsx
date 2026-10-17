@@ -23,11 +23,12 @@ type IncomesTableRowProps = {
   form: React.ReactElement<FormExternalControlProps>;
   handleDelete: VoidFunction;
   rowKeys: string[] | React.ReactNode[];
+  compact?: boolean;
   extraMenuItems?: (closePopover: () => void) => React.ReactNode;
   extraActions?: React.ReactNode;
 };
 
-export function CustomTableRow({ selected, onSelectRow, form, handleDelete, rowKeys, extraMenuItems, extraActions }: IncomesTableRowProps) {
+export function CustomTableRow({ selected, onSelectRow, form, handleDelete, rowKeys, compact = false, extraMenuItems, extraActions }: IncomesTableRowProps) {
   const { t } = useTranslation();
 
   const [openPopover, setOpenPopover] = useState<HTMLButtonElement | null>(null);
@@ -60,17 +61,17 @@ export function CustomTableRow({ selected, onSelectRow, form, handleDelete, rowK
       {controlledForm}
 
       <TableRow hover tabIndex={-1} role="checkbox" selected={selected}>
-        <TableCell padding="checkbox">
+        <TableCell padding="checkbox" sx={compact ? { py: 0.5 } : undefined}>
           <Checkbox disableRipple checked={selected} onChange={onSelectRow} />
         </TableCell>
 
-        {rowKeys.map((key,index) => (<TableCell key={index}>{key}</TableCell>))}
+        {rowKeys.map((key,index) => (<TableCell key={index} sx={compact ? { py: 0.5 } : undefined}>{key}</TableCell>))}
 
 
-        <TableCell align="right">
+        <TableCell align="right" sx={compact ? { py: 0.5 } : undefined}>
           <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
             {extraActions}
-            <IconButton onClick={handleOpenPopover}>
+            <IconButton size={compact ? "small" : "medium"} onClick={handleOpenPopover}>
               <Iconify icon="eva:more-vertical-fill" />
             </IconButton>
           </Box>

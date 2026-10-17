@@ -114,7 +114,6 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
             percentage,
         });
     }
-    console.log('data', data)
 
     return (
 

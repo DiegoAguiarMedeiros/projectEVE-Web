@@ -5,14 +5,16 @@ import { Debts } from "src/types/Debts";
 import { Envelopes } from "src/types/Envelopes";
 import { Pagination } from "src/types/Pagination";
 import { ITable } from "src/sections/shared/useTable";
+import { DebtSummary } from "src/api/services/debts/DebtsService";
 
 type DebtsPageDisplayProps = {
     debts: Pagination<Debts> | undefined;
+    debtSummary: DebtSummary | undefined;
     envelopes: Envelopes[];
     table: ITable;
 };
 
-export function DebtsPageDisplay({ debts, envelopes, table }: DebtsPageDisplayProps) {
+export function DebtsPageDisplay({ debts, debtSummary, envelopes, table }: DebtsPageDisplayProps) {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
@@ -20,5 +22,5 @@ export function DebtsPageDisplay({ debts, envelopes, table }: DebtsPageDisplayPr
         return <DebtPageList debts={debts} table={table} envelopes={envelopes} />;
     }
 
-    return <DebtPageTable debts={debts} envelopes={envelopes} table={table} />;
+    return <DebtPageTable debts={debts} debtSummary={debtSummary} envelopes={envelopes} table={table} />;
 }

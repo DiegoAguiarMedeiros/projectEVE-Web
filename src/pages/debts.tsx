@@ -1,6 +1,7 @@
 import ConfigSkeleton from "src/components/skeleton/ConfigSkeleton";
 import { CONFIG } from "src/config-global";
 import { useListDebts } from "src/hooks/queries/debts/useListDebts";
+import { useDebtSummary } from "src/hooks/queries/debts/useDebtSummary";
 import { useListEnvelopesWithAmount } from "src/hooks/queries/envelopes/useListEnvelopesWithAmount";
 import { DebtsView } from "src/sections/debts/view";
 import { useTable } from "src/sections/shared/useTable";
@@ -11,6 +12,7 @@ export default function Page() {
     const { month, year } = SelectedMonthYearStore();
 
     const { data: debts, isLoading: debtsIsLoading } = useListDebts(table);
+    const { data: debtSummary } = useDebtSummary(month, year);
     const { data: envelopes, isLoading: envelopesIsLoading } = useListEnvelopesWithAmount(year, month);
 
     if (debtsIsLoading && envelopesIsLoading) {
@@ -25,7 +27,7 @@ export default function Page() {
     return (
         <>
             <title>{`Debts - ${CONFIG.appName}`}</title>
-            <DebtsView debts={debts} envelopes={envelopes || []} table={table} />
+            <DebtsView debts={debts} debtSummary={debtSummary} envelopes={envelopes || []} table={table} />
         </>
     );
 }

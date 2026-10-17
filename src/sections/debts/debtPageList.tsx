@@ -78,7 +78,14 @@ export function DebtPageList({ debts, table, envelopes }: DebtPageListProps) {
             }
             renderList={(items) => (
                 <ItemList
-                    items={items}
+                    items={items.filter((debt) =>
+                        getEffectivePaidInstallments(
+                            Number(debt.installmentsPaid),
+                            Number(debt.installmentsTotal),
+                            selectedMonth,
+                            selectedYear
+                        ) < Number(debt.installmentsTotal)
+                    )}
                     keyExtractor={(row) => row.id}
                     renderItem={(row, hideDivider) => (
                         <DebtPageItem
