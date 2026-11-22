@@ -1,1 +1,1 @@
-export { DebtsView } from "./debts-view";
+export * from "src/features/debts/pages/DebtsView";

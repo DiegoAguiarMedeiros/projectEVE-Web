@@ -19,6 +19,7 @@ export function useDateFormat() {
         const found = dateFormats.find((f) => f.code === code) || dateFormats[0];
         localStorage.setItem(DATE_FORMAT_STORAGE_KEY, code);
         setConfig(found);
+        window.dispatchEvent(new StorageEvent("storage", { key: DATE_FORMAT_STORAGE_KEY, newValue: code }));
     }, []);
 
     const formatDate = useCallback((date: string | Date | Dayjs | null) => {

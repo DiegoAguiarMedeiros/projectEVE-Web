@@ -13,7 +13,7 @@ import LogoutIcon from "@mui/icons-material/Logout";
 
 import { useRouter, usePathname } from "src/routes/hooks";
 import { useTheme } from "@mui/material";
-import { useLogout } from "src/hooks/mutations/auth/useLogout";
+import { useLogout } from "src/features/auth/api/useLogout";
 import { useTranslation } from "react-i18next";
 import { usePaths } from "src/hooks/usePaths";
 

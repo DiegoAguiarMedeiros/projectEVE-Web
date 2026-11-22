@@ -19,8 +19,8 @@ import ListItemButton from "@mui/material/ListItemButton";
 
 import { fToNow } from "src/utils/format-time";
 
-import { Iconify } from "src/components/iconify";
-import { Scrollbar } from "src/components/scrollbar";
+import { Iconify } from "src/shared/ui/atoms/iconify";
+import { Scrollbar } from "src/shared/ui/atoms/scrollbar";
 import { MenuItem, useMediaQuery, useTheme } from "@mui/material";
 
 // ----------------------------------------------------------------------

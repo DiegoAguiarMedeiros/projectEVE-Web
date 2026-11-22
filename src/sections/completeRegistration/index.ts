@@ -1,1 +1,1 @@
-export * from "./completeRegistration";
+export * from "src/features/settings/components/organisms/CompleteRegistrationView";

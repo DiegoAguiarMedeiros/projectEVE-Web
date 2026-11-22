@@ -1,1 +1,1 @@
-export * from "src/components/chip-tabs/ChipTabs";
+export * from "src/shared/ui/molecules/chip-tabs";

@@ -45,6 +45,7 @@
     "react-infinite-scroll-component": "^7.2.1",
     "react-router-dom": "^7.18.1",
     "simplebar-react": "^3.3.2",
+    "socket.io-client": "^4.8.4",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

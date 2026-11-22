@@ -34,8 +34,7 @@ export default defineConfig(({ mode }) => {
         },
       ],
     },
-    server: { port: PORT, host: HOST, allowedHosts: true },
-    optimizeDeps: { force: true },
+    server: { port: PORT, host: HOST },
     preview: {
       port: PORT,
       host: HOST,

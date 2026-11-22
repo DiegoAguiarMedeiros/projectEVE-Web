@@ -1,1 +1,1 @@
-export * from "./overview-analytics-view";
+export * from "src/features/budget/pages/OverviewAnalyticsView";

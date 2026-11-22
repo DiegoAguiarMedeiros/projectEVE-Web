@@ -10,8 +10,8 @@ import MenuItem, { menuItemClasses } from "@mui/material/MenuItem";
 
 import { varAlpha } from "src/theme/styles";
 
-import { Label } from "src/components/label";
-import { Iconify } from "src/components/iconify";
+import { Label } from "src/shared/ui/atoms/label";
+import { Iconify } from "src/shared/ui/atoms/iconify";
 
 // ----------------------------------------------------------------------
 

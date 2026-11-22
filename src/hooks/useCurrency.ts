@@ -18,6 +18,7 @@ export function useCurrency() {
         const found = currencies.find((c) => c.code === code) || currencies[0];
         localStorage.setItem(CURRENCY_STORAGE_KEY, code);
         setConfig(found);
+        window.dispatchEvent(new StorageEvent("storage", { key: CURRENCY_STORAGE_KEY, newValue: code }));
     }, []);
 
     const format = useCallback(

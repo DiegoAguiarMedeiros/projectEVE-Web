@@ -1,1 +1,1 @@
-export * from "./no-envelope-view";
+export * from "src/features/envelopes/components/molecules/NoEnvelopeView";

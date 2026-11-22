@@ -11,6 +11,7 @@ import {
   IconButton,
 } from "@mui/material";
 import {
+  DEFAULT_LANG,
   SUPPORTED_LANGS,
   SupportedLang,
   getLang,
@@ -61,12 +62,12 @@ export function LanguagePopover({ showComponent = true, data = [] }: LanguagePop
     const newLang = nextLang as SupportedLang;
     const currentLangCode = getLang(i18n.language);
 
-    // Parse current path: /:lang/:segment
+    // Parse current path: /:lang/:segment (or /:segment for DEFAULT_LANG)
     const parts = location.pathname.replace(/^\//, "").split("/");
-    const segment = parts[1] ?? "";
+    const segment = currentLangCode === DEFAULT_LANG ? (parts[0] ?? "") : (parts[1] ?? "");
     const routeKey = getRouteKeyFromSegment(currentLangCode, segment);
 
-    const newPath = routeKey ? getPath(newLang, routeKey) : `/${newLang}`;
+    const newPath = routeKey ? getPath(newLang, routeKey) : getPath(newLang, "home");
 
     // Preserve any query string / hash
     const search = location.search ?? "";

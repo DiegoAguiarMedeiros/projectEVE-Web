@@ -1,1 +1,1 @@
-export * from "./MonthYearPickerButton"
+export * from "src/shared/ui/molecules/MonthYearPickerButton";

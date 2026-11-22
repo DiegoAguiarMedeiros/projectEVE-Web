@@ -1,1 +1,1 @@
-export * from "./incomes-view";
+export * from "src/features/incomes/pages/IncomesView";

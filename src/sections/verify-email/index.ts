@@ -1,1 +1,1 @@
-export { VerifyEmailView } from "./verify-email-view";
+export * from "src/features/auth/components/organisms/VerifyEmailView";

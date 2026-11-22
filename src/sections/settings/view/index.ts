@@ -1,1 +1,1 @@
-export * from "./settings-view";
+export * from "src/features/settings/pages/SettingsView";

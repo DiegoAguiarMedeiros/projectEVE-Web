@@ -12,8 +12,10 @@ export type InputNumberValue = string | number | null | undefined;
 type Options = Intl.NumberFormatOptions | undefined;
 
 function processInput(inputValue: InputNumberValue): number | null {
-  if (inputValue == null || Number.isNaN(inputValue)) return null;
-  return Number(inputValue);
+  if (inputValue == null || inputValue === "") return null;
+  const parsed = Number(inputValue);
+  if (Number.isNaN(parsed)) return null;
+  return parsed;
 }
 
 // ----------------------------------------------------------------------

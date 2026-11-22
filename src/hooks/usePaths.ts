@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getPath, getLang, RouteKey, SupportedLang } from 'src/routes/paths';
 
@@ -7,7 +8,7 @@ export function usePaths(): Paths {
   const { i18n } = useTranslation();
   const lang = getLang(i18n.language) as SupportedLang;
 
-  return {
+  return useMemo(() => ({
     home: getPath(lang, 'home'),
     envelopes: getPath(lang, 'envelopes'),
     reallocation: getPath(lang, 'reallocation'),
@@ -23,5 +24,5 @@ export function usePaths(): Paths {
     forgotPassword: getPath(lang, 'forgotPassword'),
     resetPassword: getPath(lang, 'resetPassword'),
     notFound: getPath(lang, 'notFound'),
-  };
+  }), [lang]);
 }

@@ -11,7 +11,7 @@ import IconButton from "@mui/material/IconButton";
 import { useTheme } from "@mui/material";
 
 import { useRouter } from "src/routes/hooks";
-import { useUser } from "src/hooks/queries/user/useUser";
+import { useUser } from "src/features/profile/api/useUser";
 
 import { _myAccount } from "src/_mock";
 

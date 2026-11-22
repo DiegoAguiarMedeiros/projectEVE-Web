@@ -15,7 +15,7 @@ const ThemeContext = createContext<ThemeContextProps | undefined>(undefined);
 
 export const ThemeProviderWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { mode, toggleTheme } = useTheme();
-  const theme = createCustomTheme({ mode });
+  const theme = useMemo(() => createCustomTheme({ mode }), [mode]);
   const contextValue = useMemo(() => ({ mode, toggleTheme }), [mode, toggleTheme]);
 
   return (

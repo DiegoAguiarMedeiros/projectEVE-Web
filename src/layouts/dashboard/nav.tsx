@@ -14,15 +14,15 @@ import { RouterLink } from "src/routes/components";
 
 import { varAlpha } from "src/theme/styles";
 
-import { Logo } from "src/components/logo";
-import { Scrollbar } from "src/components/scrollbar";
-import { Iconify } from "src/components/iconify";
+import { Logo } from "src/shared/ui/atoms/logo";
+import { Scrollbar } from "src/shared/ui/atoms/scrollbar";
+import { Iconify } from "src/shared/ui/atoms/iconify";
 
 import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
 import { Month } from "src/types/ProcessedIncomes";
 import { usePaths } from "src/hooks/usePaths";
 import LockIcon from '@mui/icons-material/Lock';
-import { useLogout } from "src/hooks/mutations/auth/useLogout";
+import { useLogout } from "src/features/auth/api/useLogout";
 
 // ----------------------------------------------------------------------
 
@@ -130,15 +130,8 @@ export function NavContent({ data, slots, sx, collapsed, onToggleCollapse }: Nav
   const handleLogout = useCallback(() => { logout(); }, [logout]);
 
   const isBlockEnvelopeItemMenu = (): boolean => {
-    if (!hasMonthProcessed) {
-      return true
-    }
-
-    if ((currentMonth === nextMonthToProcess || month === nextMonthToProcess) && year === nextYearToProcess) {
-      return true
-    }
-    return false
-  }
+    return !hasMonthProcessed;
+  };
 
   const pathname = usePathname();
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);

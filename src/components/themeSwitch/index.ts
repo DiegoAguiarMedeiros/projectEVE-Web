@@ -1,1 +1,1 @@
-export * from "./themeSwitch";
+export * from "src/shared/ui/atoms/themeSwitch";

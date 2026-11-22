@@ -1,22 +1,29 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { useUser } from "src/hooks/queries/user/useUser";
+import { useUser } from "src/features/profile/api/useUser";
 import { usePaths } from "src/hooks/usePaths";
+import { useRealtimeSync } from "src/shared/hooks/useRealtimeSync";
 
 export const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
-  const { data: user, isLoading, error } = useUser();
+  const { data: user, isLoading, isError, error } = useUser();
   const location = useLocation();
   const paths = usePaths();
+
+  useRealtimeSync(user?.id);
 
   if (isLoading || isLoading === null) {
     return null;
   }
 
-  if (error) {
+  if (isError || error || !user) {
     return <Navigate to={paths.signIn} replace />;
   }
 
-  if (user && !user.isRegistrationComplete && location.pathname !== paths.completeRegistration) {
+  if (!user.isRegistrationComplete && location.pathname !== paths.completeRegistration) {
     return <Navigate to={paths.completeRegistration} replace />;
+  }
+
+  if (user.isRegistrationComplete && location.pathname === paths.completeRegistration) {
+    return <Navigate to={paths.home} replace />;
   }
 
   return <>{children}</>;

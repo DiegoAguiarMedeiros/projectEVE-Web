@@ -5,9 +5,9 @@ import { useTheme } from "@mui/material/styles";
 
 import { _langs, _notifications } from "src/_mock";
 
-import { Logo } from "src/components/logo";
-import { Iconify } from "src/components/iconify";
-import { ThemeToggleButton } from "src/components/themeSwitch/themeSwitch";
+import { Logo } from "src/shared/ui/atoms/logo";
+import { Iconify } from "src/shared/ui/atoms/iconify";
+import { ThemeToggleButton } from "src/shared/ui/atoms/themeSwitch/themeSwitch";
 
 import { layoutClasses } from "src/layouts/classes";
 import { LayoutSection } from "src/layouts/core/layout-section";

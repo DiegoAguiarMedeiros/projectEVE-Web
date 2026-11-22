@@ -1,1 +1,1 @@
-export * from './reallocation-view';
+export * from "src/features/envelopes/pages/ReallocationView";

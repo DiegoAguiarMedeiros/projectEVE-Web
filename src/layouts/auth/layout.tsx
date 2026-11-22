@@ -5,14 +5,14 @@ import Alert from "@mui/material/Alert";
 
 import { stylesMode } from "src/theme/styles";
 
-import { Logo } from "src/components/logo";
+import { Logo } from "src/shared/ui/atoms/logo";
 
 import { HeaderSection } from "src/layouts/core/header-section";
 import { LayoutSection } from "src/layouts/core/layout-section";
 import { LanguagePopover } from "src/layouts/components/language-popover";
 import { _langs } from "src/_mock";
 import { Main } from "src/layouts/auth/main";
-import { ThemeToggleButton } from "src/components/themeSwitch/themeSwitch";
+import { ThemeToggleButton } from "src/shared/ui/atoms/themeSwitch/themeSwitch";
 
 // ----------------------------------------------------------------------
 

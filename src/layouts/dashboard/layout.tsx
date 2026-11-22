@@ -10,10 +10,11 @@ import { varAlpha } from "src/theme/styles";
 
 import { _langs, _notifications } from "src/_mock";
 
-import { Iconify } from "src/components/iconify";
-import { ThemeToggleButton } from "src/components/themeSwitch/themeSwitch";
-import { MonthYearPickerButton } from "src/components/MonthYearPickerButton";
-import { useProcessedIncomesMonth } from "src/hooks/queries/processed-incomes/useProcessedIncomesMonth";
+import { Iconify } from "src/shared/ui/atoms/iconify";
+import ConfigSkeleton from "src/shared/ui/atoms/skeleton/ConfigSkeleton";
+import { ThemeToggleButton } from "src/shared/ui/atoms/themeSwitch/themeSwitch";
+import { MonthYearPickerButton } from "src/shared/ui/molecules/MonthYearPickerButton";
+import { useProcessedIncomesMonth } from "src/features/incomes/api/useProcessedIncomesMonth";
 import { useTranslation } from "react-i18next";
 
 import { Main } from "src/layouts/dashboard/main";
@@ -29,11 +30,11 @@ import { LanguagePopover } from "src/layouts/components/language-popover";
 import { NotificationsPopover } from "src/layouts/components/notifications-popover";
 import { IncomeStore } from "src/store/useIncomeStore";
 import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
-import { useTotalIncomes } from "src/hooks/queries/incomes/useTotalIncomes";
+import { useTotalIncomes } from "src/features/incomes/api/useTotalIncomes";
 import { Month, ProcessedIncomesMonthResponse } from "src/types/ProcessedIncomes";
 import { useMediaQuery } from "@mui/material";
-import { useHasDebts } from "src/hooks/queries/debts/useHasDebts";
-import { useHasGoals } from "src/hooks/queries/goals/useHasGoals";
+import { useHasDebts } from "src/features/debts/api/useHasDebts";
+import { useHasGoals } from "src/features/goals/api/useHasGoals";
 
 // ----------------------------------------------------------------------
 
@@ -45,13 +46,16 @@ export type DashboardLayoutProps = {
   };
 };
 
-const getLastProcessed = (processed: ProcessedIncomesMonthResponse): { lastProcessedYear: number, lastProcessedMonth: Month } => {
+const getLastProcessed = (processed: ProcessedIncomesMonthResponse): { lastProcessedYear: number, lastProcessedMonth: Month } | null => {
   const years = Object.keys(processed)
     .map(Number)
+    .filter((y) => Array.isArray(processed[y]) && processed[y].length > 0)
     .sort((a, b) => a - b);
 
+  if (years.length === 0) return null;
+
   const lastYear = years[years.length - 1];
-  const months = processed[lastYear].sort((a, b) => a - b);
+  const months = [...processed[lastYear]].sort((a, b) => a - b);
 
   const lastMonth = months[months.length - 1];
 
@@ -100,8 +104,8 @@ export function DashboardLayout({ sx, children, header }: DashboardLayoutProps) 
 
   useEffect(() => {
     if (processedIncomesMonths !== undefined) {
-
-      const hasInfo = Object.keys(processedIncomesMonths).length > 0;
+      const lastProcessed = getLastProcessed(processedIncomesMonths);
+      const hasInfo = lastProcessed !== null;
 
       // Check if the currently selected month/year is actually in the processed list.
       // A later month being processed does NOT mean the selected month is also processed.
@@ -110,8 +114,8 @@ export function DashboardLayout({ sx, children, header }: DashboardLayoutProps) 
 
       setHasMonthProcessed(isSelectedMonthProcessed);
 
-      if (hasInfo) {
-        const { lastProcessedYear, lastProcessedMonth } = getLastProcessed(processedIncomesMonths);
+      if (lastProcessed) {
+        const { lastProcessedYear, lastProcessedMonth } = lastProcessed;
         if (lastProcessedMonth === 12) {
           setNextMonthToProcess(1);
           setNextYearToProcess(lastProcessedYear + 1);
@@ -128,6 +132,10 @@ export function DashboardLayout({ sx, children, header }: DashboardLayoutProps) 
     }
   }, [setHasMonthProcessed, setNextMonthToProcess, setNextYearToProcess, processedIncomesMonths, month, year])
 
+
+  if (isLoadingMonths || isLoadingTotal) {
+    return <ConfigSkeleton />;
+  }
 
   if (errorMonths || errorTotal || !processedIncomesMonths || !totalIncomes) {
     return (

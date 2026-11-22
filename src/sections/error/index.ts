@@ -1,1 +1,1 @@
-export * from "./not-found-view";
+export * from "src/features/error/components/organisms/NotFoundView";

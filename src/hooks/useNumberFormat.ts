@@ -22,6 +22,7 @@ export function useNumberFormat() {
     const setStyle = useCallback((newStyle: NumberFormatStyle) => {
         localStorage.setItem(NUMBER_FORMAT_KEY, newStyle);
         setStyleState(newStyle);
+        window.dispatchEvent(new StorageEvent("storage", { key: NUMBER_FORMAT_KEY, newValue: newStyle }));
     }, []);
 
     const formatNumber = useCallback(

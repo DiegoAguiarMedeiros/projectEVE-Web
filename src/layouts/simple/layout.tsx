@@ -7,14 +7,14 @@ import { RouterLink } from "src/routes/components";
 
 import { stylesMode } from "src/theme/styles";
 
-import { Logo } from "src/components/logo";
+import { Logo } from "src/shared/ui/atoms/logo";
 import { Box } from "@mui/material";
 
 import { HeaderSection } from "src/layouts/core/header-section";
 import { LayoutSection } from "src/layouts/core/layout-section";
 import { Main } from "src/layouts/simple/main";
 import { _langs } from "src/_mock";
-import { ThemeToggleButton } from "src/components/themeSwitch";
+import { ThemeToggleButton } from "src/shared/ui/atoms/themeSwitch";
 import { LanguagePopover } from "../components/language-popover";
 
 // ----------------------------------------------------------------------
