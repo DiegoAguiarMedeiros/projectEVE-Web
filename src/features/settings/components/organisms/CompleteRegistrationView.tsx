@@ -77,7 +77,7 @@ export function CompleteRegistrationView() {
 
   const envelopeAllocation = React.useMemo(() => {
     if (!envelopes) return 0;
-    return envelopes.reduce((acc, item) => acc + item.percentage, 0);
+    return Number.parseFloat(envelopes.reduce((acc, item) => acc + item.percentage, 0).toFixed(2));
   }, [envelopes]);
 
   const canFinish = envelopeAllocation === 100;
