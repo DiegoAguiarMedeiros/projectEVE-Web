@@ -1,6 +1,5 @@
 import React from 'react';
-import { Box, Card, IconButton, Typography } from '@mui/material';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import { Box, Card, Typography } from '@mui/material';
 import { alpha } from "@mui/material/styles";
 import { Envelopes } from 'src/types/Envelopes';
 import { useTranslation } from "react-i18next";
@@ -10,15 +9,13 @@ import EnvelopeAlert from './EnvelopeAlert';
 interface EnvelopeCardProps {
     envelope: Envelopes;
     handleActiveEnvelope: (envelope: Envelopes) => void;
-    onDelete?: (envelope: Envelopes) => void;
 }
 
-export const EnvelopeCard: React.FC<EnvelopeCardProps> = ({ envelope, handleActiveEnvelope, onDelete }) => {
+export const EnvelopeCard: React.FC<EnvelopeCardProps> = ({ envelope, handleActiveEnvelope }) => {
     const { t } = useTranslation();
     const softenedColor = alpha(envelope.color, 0.7);
     const income = IncomeStore((state) => state.income);
     const envelopeValue = (envelope.percentage / 100) * income;
-    const isProtected = envelope.name === 'debts' || envelope.name === 'goals';
     return (<Card
         key={envelope.id}
         sx={{
@@ -37,7 +34,7 @@ export const EnvelopeCard: React.FC<EnvelopeCardProps> = ({ envelope, handleActi
         }}
         onClick={() => handleActiveEnvelope(envelope)}
     >
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
 
             <Typography variant="h6" fontWeight="bold">
                 {t(envelope.name)}
@@ -45,24 +42,10 @@ export const EnvelopeCard: React.FC<EnvelopeCardProps> = ({ envelope, handleActi
             <Box
                 sx={{
                     display: 'flex',
-                    alignItems: 'center',
-                    gap: 0.5,
+                    gap: 1,
                 }}
             >
                 {envelope.minAmount && <EnvelopeAlert minAmount={envelope.minAmount} envelopeValue={envelopeValue} />}
-                {onDelete && !isProtected && (
-                    <IconButton
-                        size="small"
-                        color="error"
-                        aria-label={t('common.delete')}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onDelete(envelope);
-                        }}
-                    >
-                        <DeleteOutlineIcon fontSize="small" />
-                    </IconButton>
-                )}
             </Box>
         </Box>
 

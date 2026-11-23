@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { Box, Button, useMediaQuery, useTheme } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
+import { Box, Button, Toolbar, useMediaQuery, useTheme } from "@mui/material";
 import Badges from "src/shared/ui/atoms/badge/badge";
+import AddButton from "src/shared/ui/atoms/addButton/addButton";
 import { Envelopes } from "src/types/Envelopes";
 import SkeletonLoading from "src/shared/ui/atoms/skeleton/SkeletonLoading";
 import { EnvelopeCard } from "src/features/envelopes/components/molecules/EnvelopeCard";
 import { EnvelopeForm } from "src/features/envelopes/components/organisms/EnvelopeForm";
-import { useDeleteEnvelope } from "src/features/envelopes/api/useDeleteEnvelopes";
 import { useTranslation } from "react-i18next";
 
 
@@ -27,7 +26,6 @@ export function EnvelopesTable({ envelopes }: EnvelopesProps) {
     const handleClose = () => setOpen(false);
     const [envelopeActive, setEnvelopeActive] = useState<Envelopes | null>(null);
     const [envelopeAllocation, setEnvelopeAllocation] = useState(0);
-    const deleteMutation = useDeleteEnvelope();
 
 
     const handleActiveEnvelope = (envelope: Envelopes) => {
@@ -38,10 +36,6 @@ export function EnvelopesTable({ envelopes }: EnvelopesProps) {
     const handleCreateEnvelope = () => {
         setEnvelopeActive(null);
         handleOpen();
-    };
-
-    const handleDeleteEnvelope = (envelope: Envelopes) => {
-        deleteMutation.mutate(envelope.id);
     };
 
     useEffect(() => {
@@ -72,18 +66,27 @@ export function EnvelopesTable({ envelopes }: EnvelopesProps) {
                     backgroundColor: theme.palette.background.paper,
                 }),
         }}>
-            <Box sx={{ display: "flex", alignItems: "center", p: isMobile ? 2 : 4, justifyContent: "space-between", flexWrap: "wrap", gap: 2 }}>
-                <Button
-                    variant="contained"
-                    color="primary"
-                    startIcon={<AddIcon />}
-                    onClick={handleCreateEnvelope}
+            {isMobile ? (
+                <Box sx={{ display: "flex", alignItems: "center", p: 2, justifyContent: "flex-end", gap: 2 }}>
+                    <Badges envelopeAllocation={envelopeAllocation} />
+                </Box>
+            ) : (
+                <Toolbar
+                    sx={{
+                        height: 96,
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        p: (tTheme) => tTheme.spacing(0, 3, 0, 3),
+                    }}
                 >
-                    {t('common.add')}
-                </Button>
-                <EnvelopeForm data={envelopeActive} buttonLabel={t('common.add')} open={open} handleOpen={handleOpen} handleClose={handleClose} allEnvelopes={envelopes} />
-                <Badges envelopeAllocation={envelopeAllocation} />
-            </Box>
+                    <Badges envelopeAllocation={envelopeAllocation} />
+                    <Button variant="contained" color="primary" onClick={handleCreateEnvelope}>
+                        {t('common.add')}
+                    </Button>
+                </Toolbar>
+            )}
+            <EnvelopeForm data={envelopeActive} buttonLabel={t('common.add')} open={open} handleOpen={handleOpen} handleClose={handleClose} allEnvelopes={envelopes} />
             <Box sx={{
                 display: 'grid',
                 gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(240px, 1fr))',
@@ -101,10 +104,10 @@ export function EnvelopesTable({ envelopes }: EnvelopesProps) {
                         key={item.id}
                         envelope={item}
                         handleActiveEnvelope={handleActiveEnvelope}
-                        onDelete={handleDeleteEnvelope}
                     />
                 ))}
             </Box>
+            {isMobile && <AddButton onClick={handleCreateEnvelope} />}
         </Box>
     );
 
