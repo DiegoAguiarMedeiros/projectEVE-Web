@@ -17,10 +17,11 @@ type FixedExpenseItemProps = {
 
 export function FixedExpenseItem({ fixedExpense, envelopes, onDelete, hideDivider }: FixedExpenseItemProps) {
     const { t } = useTranslation();
-    const { id, description, envelopeId, amount, paymentDay } = fixedExpense;
+    const { id, description, envelopeId, amount, paymentDay, paymentMethod, creditCardName } = fixedExpense;
     const [editOpen, setEditOpen] = useState(false);
 
     const envelopeName = envelopes.find(e => e.id === envelopeId)?.name || "";
+    const paymentLabel = creditCardName ?? t(paymentMethod ?? "envelope.transaction.payment_method.Cash");
 
     return (
         <>
@@ -42,7 +43,7 @@ export function FixedExpenseItem({ fixedExpense, envelopes, onDelete, hideDivide
                                 sx={{ height: 18, fontSize: "0.65rem" }}
                             />
                             <Typography variant="caption" color="text.secondary">
-                                {t('settings.fixed_expense.table.headers.payment_day')}: {paymentDay}
+                                {paymentLabel} • {t('settings.fixed_expense.table.headers.payment_day')}: {paymentDay}
                             </Typography>
                         </>
                     ),

@@ -48,6 +48,8 @@ export interface Transactions {
     amount: string;
     paymentMethod: PaymentMethod;
     date: Dayjs | null;
+    referenceYear?: number;
+    referenceMonth?: number;
     type: TransactionsType;
     status: TransactionsStatus;
     isTranslatable?: boolean;

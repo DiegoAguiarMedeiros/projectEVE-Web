@@ -105,6 +105,8 @@ export function TransactionForm({ buttonLabel, buttonIcon, data, envelopeId, all
                     paymentMethod: transactions.paymentMethod,
                     creditCardId: isCreditCard ? transactions.creditCardId : undefined,
                     date: transactions.date,
+                    referenceYear: data.referenceYear ?? year,
+                    referenceMonth: data.referenceMonth ?? month,
                     type: data.type ?? "Debit"
                 });
             } else {
@@ -116,6 +118,8 @@ export function TransactionForm({ buttonLabel, buttonIcon, data, envelopeId, all
                     paymentMethod: transactions.paymentMethod,
                     creditCardId: isCreditCard ? transactions.creditCardId : undefined,
                     date: transactions.date,
+                    referenceYear: year,
+                    referenceMonth: month,
                     type: "Debit"
                 });
             }

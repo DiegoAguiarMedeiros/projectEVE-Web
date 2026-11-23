@@ -48,7 +48,7 @@ export function FixedExpenseTable({ envelopes, fixedExpenses, table }: FixedExpe
         const handleDeleteFixedExpense = () => {
             deleteFixedExpense(id)
         }
-        const { description, envelopeId, amount, paymentDay } = row;
+        const { description, envelopeId, amount, paymentDay, paymentMethod, creditCardName } = row;
 
         return (<CustomTableRow
             key={id}
@@ -58,6 +58,7 @@ export function FixedExpenseTable({ envelopes, fixedExpenses, table }: FixedExpe
                 t(envelopes.find(envelope => envelope.id === envelopeId)?.name ?? ""),
                 description,
                 fCurrency(amount),
+                creditCardName ?? t(paymentMethod ?? 'envelope.transaction.payment_method.Cash'),
                 paymentDay]}
             form={<FixedExpenseForm
                 key={id}
@@ -95,6 +96,7 @@ export function FixedExpenseTable({ envelopes, fixedExpenses, table }: FixedExpe
                             { id: "envelope", label: t('settings.fixed_expense.table.headers.envelope') },
                             { id: "description", label: t('settings.fixed_expense.table.headers.description') },
                             { id: "amount", label: t('settings.fixed_expense.table.headers.amount') },
+                            { id: "paymentMethod", label: t('envelope.transaction.payment_method_label') },
                             { id: "paymentDay", label: t('settings.fixed_expense.table.headers.payment_day') },
                             { id: "" },
                         ]}
@@ -103,7 +105,7 @@ export function FixedExpenseTable({ envelopes, fixedExpenses, table }: FixedExpe
                     <TableBody>
                         {!fixedExpenses ? (
                             <TableRow>
-                                <TableCell colSpan={5}>
+                                <TableCell colSpan={6}>
                                     <SkeletonLoading count={5} height={60} />
                                 </TableCell>
                             </TableRow>

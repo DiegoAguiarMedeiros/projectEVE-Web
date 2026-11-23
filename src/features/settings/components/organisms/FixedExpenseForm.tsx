@@ -1,10 +1,12 @@
-import { Box, Button, FormControl, IconButton, InputLabel, MenuItem, Select, SelectChangeEvent, TextField, Typography } from "@mui/material";
+import { Box, Button, FormControl, IconButton, InputLabel, MenuItem, Select, SelectChangeEvent, Stack, TextField, Typography } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
 import TransitionsModal from "src/shared/ui/organisms/transitionsModal/transitionsModal";
 import { Envelopes } from "src/types/Envelopes";
 import { FixedExpenses, FixedExpensesPost } from "src/types/FixedExpenses";
+import { allPaymentMethod, PaymentMethod } from "src/types/Transactions";
 import { useCreateFixedExpenses } from "src/features/settings/api/useCreateFixedExpenses";
 import { useUpdateFixedExpenses } from "src/features/settings/api/useUpdateFixedExpenses";
+import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
 import { useTranslation } from "react-i18next";
 import { CurrencyInput } from "src/shared/ui/molecules/CurrencyInput";
 
@@ -37,6 +39,13 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
     const [amount, setAmount] = useState(data ? String(data.amount) : "");
     const [paymentDay, setPaymentDay] = useState(data ? String(data.paymentDay) : "");
     const [envelope, setEnvelope] = useState(data ? data.envelopeId : "");
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+        data?.paymentMethod ?? "envelope.transaction.payment_method.Cash"
+    );
+    const [creditCardId, setCreditCardId] = useState<string>(data?.creditCardId ?? "");
+
+    const { data: creditCardsData } = useAllCreditCards();
+    const creditCards = creditCardsData?.data ?? [];
 
     const [errorDescription, setErrorDescription] = useState<string | null>(null);
     const [errorAmount, setErrorAmount] = useState<string | null>(null);
@@ -48,6 +57,8 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
             setAmount(data ? String(data.amount) : "");
             setPaymentDay(data ? String(data.paymentDay) : "");
             setEnvelope(data ? data.envelopeId : "");
+            setPaymentMethod(data?.paymentMethod ?? "envelope.transaction.payment_method.Cash");
+            setCreditCardId(data?.creditCardId ?? "");
             setErrorDescription(null);
             setErrorAmount(null);
             setErrorPaymentDay(null);
@@ -60,6 +71,8 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
         setAmount("")
         setPaymentDay("")
         setEnvelope("")
+        setPaymentMethod("envelope.transaction.payment_method.Cash")
+        setCreditCardId("")
         setErrorDescription(null)
         setErrorAmount(null)
         setErrorPaymentDay(null)
@@ -77,6 +90,7 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
         setIsPending(true);
         setError(null);
 
+        const isCreditCard = fixedExpense.paymentMethod === "envelope.transaction.payment_method.CreditCard";
         try {
             if (data) {
                 await updateMutation.mutateAsync({
@@ -85,6 +99,8 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
                     description: fixedExpense.description,
                     amount: fixedExpense.amount,
                     paymentDay: fixedExpense.paymentDay,
+                    paymentMethod: fixedExpense.paymentMethod,
+                    creditCardId: isCreditCard ? fixedExpense.creditCardId : undefined,
                 });
             } else {
                 await createMutation.mutateAsync({
@@ -92,6 +108,8 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
                     amount: fixedExpense.amount,
                     paymentDay: fixedExpense.paymentDay,
                     envelopeId: fixedExpense.envelopeId,
+                    paymentMethod: fixedExpense.paymentMethod,
+                    creditCardId: isCreditCard ? fixedExpense.creditCardId : undefined,
                 });
             }
             clearForm();
@@ -115,6 +133,8 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
                 description, amount,
                 paymentDay,
                 envelopeId: envelope,
+                paymentMethod,
+                creditCardId: creditCardId || undefined,
             });
         }
     };
@@ -159,6 +179,16 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
 
     const handleSelectChange = (event: SelectChangeEvent<string>) => {
         setEnvelope(event.target.value);
+    };
+
+    const handlePaymentMethodChange = (event: SelectChangeEvent<PaymentMethod>) => {
+        const value = event.target.value as PaymentMethod;
+        setPaymentMethod(value);
+        if (value !== "envelope.transaction.payment_method.CreditCard") {
+            setCreditCardId("");
+        } else if (!creditCardId && creditCards.length > 0) {
+            setCreditCardId(creditCards[0].id);
+        }
     };
 
 
@@ -259,6 +289,55 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
                         }
                     }}
                 />
+
+                <FormControl fullWidth sx={{ mb: 3 }}>
+                    <InputLabel id="fixed-expense-payment-method-label">{t('envelope.transaction.payment_method_label')}</InputLabel>
+                    <Select
+                        labelId="fixed-expense-payment-method-label"
+                        id="fixed-expense-payment-method-select"
+                        label={t('envelope.transaction.payment_method_label')}
+                        sx={{ width: "100%" }}
+                        name="paymentMethod"
+                        value={paymentMethod}
+                        onChange={handlePaymentMethodChange}
+                    >
+                        {allPaymentMethod.map((method, index) => {
+                            if (method === "envelope.transaction.payment_method.Reallocation") {
+                                return null;
+                            }
+                            if (method === "envelope.transaction.payment_method.CreditCard" && creditCards.length === 0) {
+                                return null;
+                            }
+                            return (
+                                <MenuItem key={index} value={method}>
+                                    <Stack direction="row" spacing={1} alignItems="center">
+                                        <span>{t(method)}</span>
+                                    </Stack>
+                                </MenuItem>
+                            );
+                        })}
+                    </Select>
+                </FormControl>
+
+                {paymentMethod === "envelope.transaction.payment_method.CreditCard" && creditCards.length > 0 && (
+                    <FormControl fullWidth sx={{ mb: 3 }}>
+                        <InputLabel id="fixed-expense-credit-card-label">{t('envelope.transaction.payment_method.CreditCard')}</InputLabel>
+                        <Select
+                            labelId="fixed-expense-credit-card-label"
+                            id="fixed-expense-credit-card-select"
+                            label={t('envelope.transaction.payment_method.CreditCard')}
+                            sx={{ width: "100%" }}
+                            value={creditCardId}
+                            onChange={(e) => setCreditCardId(e.target.value)}
+                        >
+                            {creditCards.map((card) => (
+                                <MenuItem key={card.id} value={card.id}>
+                                    {card.name} ({card.flag})
+                                </MenuItem>
+                            ))}
+                        </Select>
+                    </FormControl>
+                )}
 
             </Box >
         </TransitionsModal>
