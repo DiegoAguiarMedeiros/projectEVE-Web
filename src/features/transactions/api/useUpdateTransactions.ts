@@ -19,5 +19,9 @@ export function useUpdateTransactions() {
       queryClient.invalidateQueries({ queryKey: ["graph-analytics-envelopes-month-overview"] });
       queryClient.invalidateQueries({ queryKey: ["graph-analytics-envelopes-by-year"] });
     },
+    onError: (error: any) => {
+      const key = error?.response?.data?.message ?? "errors.unexpected";
+      enqueueSnackbar(t(key), { autoHideDuration: 4000, variant: "error", anchorOrigin: { horizontal: "right", vertical: "bottom" } });
+    },
   });
 }

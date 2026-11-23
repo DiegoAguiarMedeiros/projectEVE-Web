@@ -59,6 +59,14 @@ export function UpcomingPendingTransactionsDisplay({
             queryClient.invalidateQueries({ queryKey: ["graph-analytics-current-envelopes", year, month] });
             queryClient.invalidateQueries({ queryKey: ["graph-analytics-envelopes-month-overview", year, month] });
         },
+        onError: (error: any) => {
+            const key = error?.response?.data?.message ?? "errors.unexpected";
+            enqueueSnackbar(t(key), {
+                autoHideDuration: 4000,
+                variant: "error",
+                anchorOrigin: { horizontal: "right", vertical: "bottom" },
+            });
+        },
     });
 
     const handleMarkAsPaid = useCallback((transaction: Transactions, paymentMethod: PaymentMethod, creditCardId?: string) => {
