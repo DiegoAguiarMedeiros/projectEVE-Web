@@ -43,11 +43,16 @@ export function DebtInstallmentsModal({ debt, open, onClose }: DebtInstallmentsM
     const paidValue = amount * effectivePaid;
     const remainingValue = totalValue - paidValue;
 
+    const now = new Date();
+    const offsetFromNow =
+        (selectedYear - now.getFullYear()) * 12 + (selectedMonth - 1 - now.getMonth());
+    const selectedIndex = realPaidInstallments + offsetFromNow;
+
     const getStatus = (index: number) => {
         if (effectivePaid >= totalInstallments) return "paid";
-        if (effectivePaid === 0) return "future";
-        if (index < effectivePaid - 1) return "paid";
-        if (index === effectivePaid - 1) return "current";
+        if (selectedIndex < 0) return "future";
+        if (index < effectivePaid) return "paid";
+        if (index === effectivePaid) return "current";
         return "future";
     };
 
