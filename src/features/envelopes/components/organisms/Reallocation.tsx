@@ -14,9 +14,10 @@ import { usePaths } from "src/hooks/usePaths";
 type ReallocationProps = {
     envelopes: Envelopes[];
     envelopeSelected: number | null;
+    initialEnvelopeId?: string | null;
 };
 
-export function Reallocation({ envelopes, envelopeSelected }: ReallocationProps) {
+export function Reallocation({ envelopes, envelopeSelected, initialEnvelopeId }: ReallocationProps) {
     const { t } = useTranslation();
     const paths = usePaths();
     const navigate = useNavigate();
@@ -24,9 +25,16 @@ export function Reallocation({ envelopes, envelopeSelected }: ReallocationProps)
     const { month, year } = SelectedMonthYearStore();
     const transferMutation = useTransferBalance();
 
-    // Initialize source index based on prop or default to 0
+    // Only envelopes with balance > 0 can be selected as source
+    const sourceEnvelopes = envelopes.filter((e) => Number(e.amount ?? 0) > 0);
+
+    // Initialize source index based on initialEnvelopeId or prop, defaulting to 0
     const [sourceIndex, setSourceIndex] = useState(() => {
-        if (envelopeSelected != null && envelopes[envelopeSelected]) {
+        if (initialEnvelopeId) {
+            const idx = sourceEnvelopes.findIndex((e) => e.id === initialEnvelopeId);
+            if (idx >= 0) return idx;
+        }
+        if (envelopeSelected != null && sourceEnvelopes[envelopeSelected]) {
             return envelopeSelected;
         }
         return 0;
@@ -36,9 +44,13 @@ export function Reallocation({ envelopes, envelopeSelected }: ReallocationProps)
     const [amount, setAmount] = useState<string>("");
     const [error, setError] = useState<string | null>(null);
 
-    const sourceEnvelope = envelopes[sourceIndex];
+    const safeSourceIndex =
+        sourceEnvelopes.length > 0
+            ? Math.min(Math.max(0, sourceIndex), sourceEnvelopes.length - 1)
+            : 0;
+    const sourceEnvelope = sourceEnvelopes[safeSourceIndex];
 
-    // Filter out source envelope from destination options
+    // Destination can be ANY envelope (including empty ones), except the selected source
     const destinationEnvelopes = envelopes.filter(
         (e) => e.id !== sourceEnvelope?.id
     );
@@ -99,11 +111,19 @@ export function Reallocation({ envelopes, envelopeSelected }: ReallocationProps)
 
     // Carousel Handlers
     const handlePrevSource = () => {
-        setSourceIndex((prev) => (prev === 0 ? envelopes.length - 1 : prev - 1));
+        if (sourceEnvelopes.length <= 1) return;
+        setSourceIndex((prev) => {
+            const current = Math.min(Math.max(0, prev), sourceEnvelopes.length - 1);
+            return current === 0 ? sourceEnvelopes.length - 1 : current - 1;
+        });
     };
 
     const handleNextSource = () => {
-        setSourceIndex((prev) => (prev === envelopes.length - 1 ? 0 : prev + 1));
+        if (sourceEnvelopes.length <= 1) return;
+        setSourceIndex((prev) => {
+            const current = Math.min(Math.max(0, prev), sourceEnvelopes.length - 1);
+            return current === sourceEnvelopes.length - 1 ? 0 : current + 1;
+        });
     };
 
     const handlePrevDest = () => {
@@ -157,7 +177,7 @@ export function Reallocation({ envelopes, envelopeSelected }: ReallocationProps)
                                 </Typography>
 
                                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
-                                    <IconButton onClick={handlePrevSource}>
+                                    <IconButton onClick={handlePrevSource} disabled={sourceEnvelopes.length <= 1}>
                                         <Iconify icon="eva:arrow-ios-back-fill" />
                                     </IconButton>
 
@@ -175,7 +195,7 @@ export function Reallocation({ envelopes, envelopeSelected }: ReallocationProps)
                                         </Box>
                                     )}
 
-                                    <IconButton onClick={handleNextSource}>
+                                    <IconButton onClick={handleNextSource} disabled={sourceEnvelopes.length <= 1}>
                                         <Iconify icon="eva:arrow-ios-forward-fill" />
                                     </IconButton>
                                 </Box>

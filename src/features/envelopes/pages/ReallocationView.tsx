@@ -6,11 +6,12 @@ import { Reallocation } from "src/features/envelopes/components/organisms/Reallo
 type ReallocationViewProps = {
     envelopes: Envelopes[];
     envelopeSelected: number | null;
+    initialEnvelopeId?: string | null;
 };
 
-export function ReallocationView({ envelopes, envelopeSelected }: ReallocationViewProps) {
+export function ReallocationView({ envelopes, envelopeSelected, initialEnvelopeId }: ReallocationViewProps) {
 
     return (
-        <Reallocation envelopes={envelopes} envelopeSelected={envelopeSelected} />
+        <Reallocation envelopes={envelopes} envelopeSelected={envelopeSelected} initialEnvelopeId={initialEnvelopeId} />
     );
 }
