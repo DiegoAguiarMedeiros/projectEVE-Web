@@ -1,10 +1,13 @@
-import { Box, Button, InputAdornment, Slider, Typography } from "@mui/material";
+import { Box, Button, InputAdornment, Slider, TextField, Typography } from "@mui/material";
 import { CurrencyInput } from "src/shared/ui/molecules/CurrencyInput";
 import { useEffect, useState } from "react";
 import TransitionsModal from "src/shared/ui/organisms/transitionsModal/transitionsModal";
 import { Envelopes } from "src/types/Envelopes";
+import { useCreateEnvelopes } from "src/features/envelopes/api/useCreateEnvelopes";
+import { useDeleteEnvelope } from "src/features/envelopes/api/useDeleteEnvelopes";
 import { useUpdateEnvelopes } from "src/features/envelopes/api/useUpdateEnvelopes";
 import SaveIcon from '@mui/icons-material/Save';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { useTranslation } from "react-i18next";
 import { IncomeStore } from "src/store/useIncomeStore";
 import { fCurrency } from "src/utils/format-number";
@@ -15,7 +18,7 @@ import EnvelopeAlert from "src/features/envelopes/components/molecules/EnvelopeA
 type EnvelopeFormProps = {
     readonly buttonIcon?: React.ReactNode;
     readonly buttonLabel: string;
-    readonly data: Envelopes;
+    readonly data?: Envelopes | null;
     readonly open: boolean
     readonly handleOpen: VoidFunction
     readonly handleClose: VoidFunction
@@ -25,11 +28,15 @@ type EnvelopeFormProps = {
 export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, handleClose, allEnvelopes }: EnvelopeFormProps) {
     const { t } = useTranslation();
 
+    const [name, setName] = useState('');
+    const [errorName, setErrorName] = useState<string | null>(null);
     const [color, setColor] = useState('#4ECDC4');
     const [percentage, setPercentage] = useState(0);
     const [valueInput, setValueInput] = useState('');
 
+    const isEditing = Boolean(data?.id);
     const isDebts = data?.name === 'debts';
+    const isProtected = data?.name === 'debts' || data?.name === 'goals';
 
     const income = IncomeStore((state) => state.income);
 
@@ -44,20 +51,19 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
     const isValueAboveMax = !isDebts && Number(valueInput || 0) > maxValue;
 
     useEffect(() => {
-        if (data) {
-            setColor(data.color);
-            setPercentage(data.percentage);
-            if (income > 0) {
-                setValueInput(((data.percentage / 100) * income).toFixed(2));
+        if (open) {
+            if (data) {
+                setName(data.name);
+                setColor(data.color || '#4ECDC4');
+                setPercentage(data.percentage);
+                setValueInput(income > 0 ? ((data.percentage / 100) * income).toFixed(2) : '');
+            } else {
+                setName('');
+                setColor('#1877F2');
+                setPercentage(0);
+                setValueInput('');
             }
-        }
-    }, [data, income]);
-
-    useEffect(() => {
-        if (!open && data) {
-            setColor(data.color);
-            setPercentage(data.percentage);
-            setValueInput(income > 0 ? ((data.percentage / 100) * income).toFixed(2) : '');
+            setErrorName(null);
             setError(null);
         }
     }, [data, open, income]);
@@ -81,19 +87,39 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
 
     const [isPending, setIsPending] = useState(false);
     const [error, setError] = useState<Error | null>(null);
+    const createMutation = useCreateEnvelopes();
     const updateMutation = useUpdateEnvelopes();
+    const deleteMutation = useDeleteEnvelope();
 
-    const submitAction = async (envelopes: Envelopes) => {
+    const handleSubmit = async () => {
+        if (isValueAboveMax) return;
+
+        if (!isEditing) {
+            const trimmedName = name.trim();
+            if (!trimmedName || trimmedName.length < 2) {
+                setErrorName(t('settings.envelope.validation.name_required'));
+                return;
+            }
+            setErrorName(null);
+        }
+
         setIsPending(true);
         setError(null);
 
         try {
-            if (data) {
+            if (isEditing && data) {
                 await updateMutation.mutateAsync({
                     id: data.id,
                     name: data.name,
-                    color: envelopes.color,
-                    percentage: envelopes.percentage,
+                    color,
+                    percentage,
+                });
+            } else {
+                await createMutation.mutateAsync({
+                    name: name.trim(),
+                    color,
+                    percentage,
+                    order: (allEnvelopes?.length ?? 0) + 1,
                 });
             }
             handleClose();
@@ -104,16 +130,18 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
         }
     };
 
-    const handleSubmit = async () => {
-        if (isValueAboveMax) return;
-
-        await submitAction({
-            id: data?.id,
-            name: data?.name,
-            color,
-            percentage,
-        });
-    }
+    const handleDelete = async () => {
+        if (!data?.id || isProtected) return;
+        setIsPending(true);
+        try {
+            await deleteMutation.mutateAsync(data.id);
+            handleClose();
+        } catch (err: any) {
+            setError(err);
+        } finally {
+            setIsPending(false);
+        }
+    };
 
     return (
 
@@ -121,7 +149,31 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
             open={open}
             handleClose={handleClose}
             handleOpen={handleOpen}
-            okButton={<Button type="submit" variant="outlined" color="primary" onClick={handleSubmit} disabled={isPending || isValueAboveMax || (!isDebts && Number.parseFloat((percentage + usedByOthers).toFixed(2)) > 100)} startIcon={<SaveIcon sx={{ fontSize: 20 }} />}>{t('settings.envelope.save')}</Button>
+            okButton={
+                <Box sx={{ display: 'flex', gap: 1 }}>
+                    {isEditing && !isProtected && (
+                        <Button
+                            type="button"
+                            variant="outlined"
+                            color="error"
+                            onClick={handleDelete}
+                            disabled={isPending || deleteMutation.isPending}
+                            startIcon={<DeleteOutlineIcon sx={{ fontSize: 20 }} />}
+                        >
+                            {t('common.delete')}
+                        </Button>
+                    )}
+                    <Button
+                        type="submit"
+                        variant="outlined"
+                        color="primary"
+                        onClick={handleSubmit}
+                        disabled={isPending || isValueAboveMax || (!isDebts && Number.parseFloat((percentage + usedByOthers).toFixed(2)) > 100)}
+                        startIcon={<SaveIcon sx={{ fontSize: 20 }} />}
+                    >
+                        {isEditing ? t('settings.envelope.save') : t('common.add')}
+                    </Button>
+                </Box>
             }>
 
 
@@ -135,10 +187,27 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
             >
 
                 <Typography variant="h3" noWrap>
-                    {t(data?.name)}
+                    {isEditing && data ? t(data.name) : t('settings.envelope.title')}
                 </Typography>
 
                 {error && <p>{error.message}</p>}
+
+                {!isEditing && (
+                    <Box sx={{ width: '100%', px: 2 }}>
+                        <TextField
+                            fullWidth
+                            name="name"
+                            label={t('settings.envelope.name')}
+                            value={name}
+                            onChange={(e) => {
+                                setName(e.target.value);
+                                if (errorName) setErrorName(null);
+                            }}
+                            error={!!errorName}
+                            helperText={errorName ?? ''}
+                        />
+                    </Box>
+                )}
 
                 <Box sx={{ width: '100%', display: 'flex', px: 2, pb: 4, gap: 4 }}>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -175,7 +244,7 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
                                 slotProps={{
                                     input: {
                                         endAdornment: (
-                                            data.minAmount ?
+                                            data?.minAmount ?
                                                 <InputAdornment position="end">
                                                     <EnvelopeAlert minAmount={data.minAmount} envelopeValue={Number(valueInput)} />
                                                 </InputAdornment>
