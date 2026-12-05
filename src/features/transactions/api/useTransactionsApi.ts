@@ -6,3 +6,4 @@ export * from "./useUpdateTransactions";
 export * from "./useDeleteTransactions";
 export * from "./useDeleteAllTransactions";
 export * from "./useUpdateStatusTransactions";
+export * from "./useTransactionEntries";

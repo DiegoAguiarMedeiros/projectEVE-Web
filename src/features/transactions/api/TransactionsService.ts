@@ -1,5 +1,6 @@
 import { api } from "src/api/client";
 import {
+  TransactionEntry,
   TransactionsPost,
   Transactions,
   TransactionsStatus,
@@ -35,3 +36,47 @@ export const deleteAllTransactionsByEnvelope = ({ envelopeId, year, month }: { e
 
 export const getUpcomingPendingPayments = (params?: GetAllParams) =>
   api.get<Pagination<Transactions>>(`/transactions/upcoming-pending`, { params });
+
+export const addTransactionEntry = (data: {
+  transactionId: string;
+  amount: number | string;
+  date: string;
+  note?: string;
+  status?: TransactionsStatus;
+}) =>
+  api.post<TransactionEntry>(`/transactions/${data.transactionId}/entries`, {
+    amount: Number(data.amount),
+    date: data.date,
+    note: data.note,
+    status: data.status,
+  });
+
+export const updateTransactionEntry = (data: {
+  transactionId: string;
+  entryId: string;
+  amount?: number | string;
+  date?: string;
+  note?: string;
+  status?: TransactionsStatus;
+}) =>
+  api.put<void>(`/transactions/${data.transactionId}/entries/${data.entryId}`, {
+    amount: data.amount !== undefined ? Number(data.amount) : undefined,
+    date: data.date,
+    note: data.note,
+    status: data.status,
+  });
+
+export const updateTransactionEntryStatus = (data: {
+  transactionId: string;
+  entryId: string;
+  status: TransactionsStatus;
+}) =>
+  api.patch<void>(`/transactions/${data.transactionId}/entries/${data.entryId}/change-status`, {
+    status: data.status,
+  });
+
+export const deleteTransactionEntry = (data: {
+  transactionId: string;
+  entryId: string;
+}) =>
+  api.delete<void>(`/transactions/${data.transactionId}/entries/${data.entryId}`);
