@@ -213,38 +213,45 @@ function ExpandableTransactionRow({
 
                 <TableCell>{formatDate(date)}</TableCell>
 
-                <TableCell onClick={(e) => e.stopPropagation()}>
+                <TableCell>
                     {isPartiallyPaid ? (
                         <Chip
                             label={t("transaction.entries.partial", { defaultValue: "Parcial" })}
                             color="info"
                             sx={{ color: "white", cursor: "pointer" }}
-                            onClick={() =>
+                            onClick={(e) => {
+                                e.stopPropagation();
                                 onUpdateStatus({
                                     id,
                                     status: "transaction.status.completed",
-                                })
-                            }
+                                });
+                            }}
                         />
                     ) : (
-                        <Chips
-                            label={t(status)}
-                            labels={[t("transaction.status.paid"), t("transaction.status.pending")]}
-                            fieldName="transaction.status.completed"
-                            click={() =>
-                                onUpdateStatus({
-                                    id,
-                                    status:
-                                        status === "transaction.status.completed"
-                                            ? "transaction.status.pending"
-                                            : "transaction.status.completed",
-                                })
-                            }
-                        />
+                        <Box
+                            component="span"
+                            sx={{ display: "inline-flex" }}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <Chips
+                                label={t(status)}
+                                labels={[t("transaction.status.paid"), t("transaction.status.pending")]}
+                                fieldName="transaction.status.completed"
+                                click={() =>
+                                    onUpdateStatus({
+                                        id,
+                                        status:
+                                            status === "transaction.status.completed"
+                                                ? "transaction.status.pending"
+                                                : "transaction.status.completed",
+                                    })
+                                }
+                            />
+                        </Box>
                     )}
                 </TableCell>
 
-                <TableCell align="right" onClick={(e) => e.stopPropagation()}>
+                <TableCell align="right">
                     <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
                         {!isReallocation && (
                             <Tooltip
@@ -261,7 +268,12 @@ function ExpandableTransactionRow({
                                 </IconButton>
                             </Tooltip>
                         )}
-                        <IconButton onClick={(e) => setOpenPopover(e.currentTarget)}>
+                        <IconButton
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenPopover(e.currentTarget);
+                            }}
+                        >
                             <Iconify icon="eva:more-vertical-fill" />
                         </IconButton>
                     </Stack>
