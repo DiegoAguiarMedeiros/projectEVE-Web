@@ -114,20 +114,13 @@ export function TransactionEntriesModal({
         <>
             <Box
                 sx={{
-                    position: "fixed",
-                    left: { xs: 0, lg: "var(--layout-nav-vertical-width)" },
-                    top: {
-                        xs: "var(--layout-header-mobile-height)",
-                        lg: "var(--layout-header-desktop-height)",
-                    },
-                    right: 0,
-                    bottom: 0,
-                    zIndex: 1099,
+                    position: "absolute",
+                    inset: 0,
+                    zIndex: 10,
                     bgcolor: "background.paper",
                     display: "flex",
                     flexDirection: "column",
                     overflow: "hidden",
-                    boxShadow: 8,
                 }}
             >
                 {/* Header */}

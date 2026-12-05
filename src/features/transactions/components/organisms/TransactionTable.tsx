@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     Box,
@@ -493,6 +493,10 @@ export function TransactionTable({
     const { formatDate } = useDateFormat();
     const [selectedModalTxId, setSelectedModalTxId] = useState<string | null>(null);
 
+    useEffect(() => {
+        setSelectedModalTxId(null);
+    }, [envelopeId]);
+
     const selectedModalTx =
         transactions?.data.find((tx) => tx.id === selectedModalTxId) ?? null;
 
@@ -551,6 +555,7 @@ export function TransactionTable({
     return (
         <Card
             sx={{
+                position: "relative",
                 width: "100%",
                 display: "flex",
                 flexDirection: "column",
