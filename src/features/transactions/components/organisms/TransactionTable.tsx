@@ -39,6 +39,8 @@ import { TableToolbar } from "src/shared/ui/organisms/table/TableToolbar";
 import Chips from "src/shared/ui/atoms/chip/chip";
 import { TransactionForm } from "src/features/transactions/components/organisms/TransactionForm";
 import { QuickEntryDialog } from "src/features/transactions/components/organisms/QuickEntryDialog";
+import { TransactionEntriesModal } from "src/features/transactions/components/organisms/TransactionEntriesModal";
+import { useCurrency } from "src/hooks/useCurrency";
 import { Pagination } from "src/types/Pagination";
 import {
     TransactionEntry,
@@ -78,6 +80,7 @@ type ExpandableRowProps = {
     onUpdateStatus: (data: TransactionsUpdateStatus) => void;
     onUpdateEntryStatus: (transactionId: string, entryId: string, status: TransactionsStatus) => void;
     onDeleteEntry: (transactionId: string, entryId: string) => void;
+    onOpenEntriesModal: (tx: Transactions) => void;
     getTranslatedDescription: (desc: string, isTranslatable?: boolean) => string;
     formatDate: (date: any) => string;
 };
@@ -92,10 +95,12 @@ function ExpandableTransactionRow({
     onUpdateStatus,
     onUpdateEntryStatus,
     onDeleteEntry,
+    onOpenEntriesModal,
     getTranslatedDescription,
     formatDate,
 }: ExpandableRowProps) {
     const { t } = useTranslation();
+    const { symbol, format } = useCurrency();
     const [expanded, setExpanded] = useState(false);
     const [openPopover, setOpenPopover] = useState<HTMLButtonElement | null>(null);
     const [editTxOpen, setEditTxOpen] = useState(false);
@@ -138,17 +143,22 @@ function ExpandableTransactionRow({
                 tabIndex={-1}
                 role="checkbox"
                 selected={selected}
+                onClick={() => onOpenEntriesModal(row)}
                 sx={{
+                    cursor: "pointer",
                     "& > *": { borderBottom: expanded ? "unset" : undefined },
                 }}
             >
-                <TableCell padding="checkbox">
+                <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
                     <Stack direction="row" alignItems="center">
                         <Checkbox disableRipple checked={selected} onChange={onSelectRow} />
                         <IconButton
                             size="small"
                             aria-label="expand row"
-                            onClick={() => setExpanded((prev) => !prev)}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setExpanded((prev) => !prev);
+                            }}
                         >
                             {expanded ? (
                                 <KeyboardArrowUp fontSize="small" />
@@ -161,11 +171,7 @@ function ExpandableTransactionRow({
 
                 <TableCell>
                     <Stack direction="row" alignItems="center" spacing={1}>
-                        <Typography
-                            variant="subtitle2"
-                            sx={{ cursor: "pointer" }}
-                            onClick={() => setExpanded((prev) => !prev)}
-                        >
+                        <Typography variant="subtitle2">
                             {translatedDesc}
                         </Typography>
                         {entryCount > 1 && (
@@ -185,8 +191,7 @@ function ExpandableTransactionRow({
                                 }
                                 color={isPartiallyPaid ? "info" : "default"}
                                 variant="outlined"
-                                onClick={() => setExpanded((prev) => !prev)}
-                                sx={{ height: 22, fontSize: "0.72rem", cursor: "pointer" }}
+                                sx={{ height: 22, fontSize: "0.72rem" }}
                             />
                         )}
                     </Stack>
@@ -200,7 +205,7 @@ function ExpandableTransactionRow({
 
                 <TableCell>
                     <Typography variant="subtitle2" fontWeight={700}>
-                        {fCurrency(amount)}
+                        {symbol} {format(Number(amount))}
                     </Typography>
                 </TableCell>
 
@@ -208,28 +213,38 @@ function ExpandableTransactionRow({
 
                 <TableCell>{formatDate(date)}</TableCell>
 
-                <TableCell>
-                    <Chips
-                        label={
-                            isPartiallyPaid
-                                ? t("transaction.entries.partial", { defaultValue: "Parcial" })
-                                : t(status)
-                        }
-                        labels={[t("transaction.status.paid"), t("transaction.status.pending")]}
-                        fieldName="transaction.status.completed"
-                        click={() =>
-                            onUpdateStatus({
-                                id,
-                                status:
-                                    status === "transaction.status.completed"
-                                        ? "transaction.status.pending"
-                                        : "transaction.status.completed",
-                            })
-                        }
-                    />
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                    {isPartiallyPaid ? (
+                        <Chip
+                            label={t("transaction.entries.partial", { defaultValue: "Parcial" })}
+                            color="info"
+                            sx={{ color: "white", cursor: "pointer" }}
+                            onClick={() =>
+                                onUpdateStatus({
+                                    id,
+                                    status: "transaction.status.completed",
+                                })
+                            }
+                        />
+                    ) : (
+                        <Chips
+                            label={t(status)}
+                            labels={[t("transaction.status.paid"), t("transaction.status.pending")]}
+                            fieldName="transaction.status.completed"
+                            click={() =>
+                                onUpdateStatus({
+                                    id,
+                                    status:
+                                        status === "transaction.status.completed"
+                                            ? "transaction.status.pending"
+                                            : "transaction.status.completed",
+                                })
+                            }
+                        />
+                    )}
                 </TableCell>
 
-                <TableCell align="right">
+                <TableCell align="right" onClick={(e) => e.stopPropagation()}>
                     <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
                         {!isReallocation && (
                             <Tooltip
@@ -464,6 +479,10 @@ export function TransactionTable({
     const navigate = useNavigate();
     const paths = usePaths();
     const { formatDate } = useDateFormat();
+    const [selectedModalTxId, setSelectedModalTxId] = useState<string | null>(null);
+
+    const selectedModalTx =
+        transactions?.data.find((tx) => tx.id === selectedModalTxId) ?? null;
 
     const deleteTransactionMutation = useDeleteTransactions();
     const updateStatusTransactionMutation = useUpdateStatusTransactions();
@@ -599,6 +618,7 @@ export function TransactionTable({
                                     onUpdateStatus={UpdateStatusTransaction}
                                     onUpdateEntryStatus={handleUpdateEntryStatus}
                                     onDeleteEntry={handleDeleteEntry}
+                                    onOpenEntriesModal={(tx) => setSelectedModalTxId(tx.id)}
                                     getTranslatedDescription={getTranslatedDescription}
                                     formatDate={formatDate}
                                 />
@@ -623,6 +643,20 @@ export function TransactionTable({
             ) : (
                 <></>
             )}
+
+            <TransactionEntriesModal
+                transaction={selectedModalTx}
+                translatedDescription={
+                    selectedModalTx
+                        ? getTranslatedDescription(
+                              selectedModalTx.description,
+                              selectedModalTx.isTranslatable
+                          )
+                        : ""
+                }
+                open={!!selectedModalTx}
+                onClose={() => setSelectedModalTxId(null)}
+            />
         </Card>
     );
 }
