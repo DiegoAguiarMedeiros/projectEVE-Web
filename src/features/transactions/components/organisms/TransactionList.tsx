@@ -68,6 +68,7 @@ type TransactionItemProps = {
     getTranslatedDescription: (desc: string, isTranslatable?: boolean) => string;
     envelopeId: string;
     allEnvelopes?: Envelopes[];
+    supportsEntries: boolean;
     hideDivider: boolean;
 };
 
@@ -80,6 +81,7 @@ function TransactionItem({
     getTranslatedDescription,
     envelopeId,
     allEnvelopes,
+    supportsEntries,
     hideDivider,
 }: TransactionItemProps) {
     const { t } = useTranslation();
@@ -92,7 +94,13 @@ function TransactionItem({
     const { description, amount, paymentMethod, status, type, isTranslatable, creditCardName } = transaction;
     const translatedDesc = getTranslatedDescription(description, isTranslatable);
     const isDebit = type === "Debit";
-    const chipColor = STATUS_CHIP_COLOR[status] ?? "default";
+    const isOverdue =
+        status === "transaction.status.overdue" ||
+        (status === "transaction.status.pending" &&
+            !!transaction.date &&
+            dayjs(transaction.date).isBefore(dayjs(), "day"));
+    const effectiveStatus = isOverdue ? "transaction.status.overdue" : status;
+    const chipColor = STATUS_CHIP_COLOR[effectiveStatus] ?? "default";
     const isReallocation = paymentMethod === "envelope.transaction.payment_method.Reallocation";
 
     const entries: TransactionEntry[] =
@@ -103,6 +111,9 @@ function TransactionItem({
                       amount: Number(amount),
                       date: transaction.date,
                       status,
+                      paymentMethod,
+                      creditCardId: transaction.creditCardId,
+                      creditCardName,
                   },
               ];
 
@@ -125,9 +136,12 @@ function TransactionItem({
 
     return (
         <>
-            <Box onClick={() => setExpanded((prev) => !prev)} sx={{ cursor: "pointer" }}>
+            <Box
+                onClick={supportsEntries ? () => setExpanded((prev) => !prev) : undefined}
+                sx={{ cursor: supportsEntries ? "pointer" : "default" }}
+            >
                 <ItemRow
-                    hideDivider={hideDivider && !expanded}
+                    hideDivider={hideDivider && !(supportsEntries && expanded)}
                     config={{
                         avatar: {
                             bgcolor: isDebit ? "error.lighter" : "success.lighter",
@@ -140,21 +154,21 @@ function TransactionItem({
                         title: translatedDesc,
                         subtitle: (
                             <>
-                                <Typography variant="caption" color="text.secondary">
-                                    {creditCardName ?? t(paymentMethod)}
-                                </Typography>
-                                {entryCount > 1 && (
+                                {(!supportsEntries || entryCount === 1) && (creditCardName || paymentMethod) && (
+                                    <Typography variant="caption" color="text.secondary">
+                                        {creditCardName ?? (paymentMethod ? t(paymentMethod) : "")}
+                                    </Typography>
+                                )}
+                                {supportsEntries && entryCount > 1 && (
                                     <Chip
                                         label={
                                             isPartiallyPaid
                                                 ? t("transaction.entries.paid_ratio", {
                                                       paid: paidCount,
                                                       total: entryCount,
-                                                      defaultValue: `${paidCount}/${entryCount} pagos`,
                                                   })
                                                 : t("transaction.entries.count", {
                                                       count: entryCount,
-                                                      defaultValue: `${entryCount} lançamentos`,
                                                   })
                                         }
                                         size="small"
@@ -165,15 +179,13 @@ function TransactionItem({
                                 )}
                                 <Chip
                                     label={
-                                        isPartiallyPaid
-                                            ? t("transaction.entries.partial", {
-                                                  defaultValue: "Parcial",
-                                              })
-                                            : t(status)
+                                        supportsEntries && isPartiallyPaid
+                                            ? t("transaction.entries.partial")
+                                            : t(effectiveStatus)
                                     }
                                     size="small"
                                     variant="outlined"
-                                    color={isPartiallyPaid ? "info" : chipColor}
+                                    color={supportsEntries && isPartiallyPaid ? "info" : chipColor}
                                     onClick={isReallocation ? undefined : handleToggle}
                                     sx={{
                                         height: 18,
@@ -192,20 +204,19 @@ function TransactionItem({
                                 >
                                     {isDebit ? "−" : "+"} {fCurrency(amount)}
                                 </Typography>
-                                {expanded ? (
-                                    <KeyboardArrowUp fontSize="small" color="action" />
-                                ) : (
-                                    <KeyboardArrowDown fontSize="small" color="action" />
-                                )}
+                                {supportsEntries &&
+                                    (expanded ? (
+                                        <KeyboardArrowUp fontSize="small" color="action" />
+                                    ) : (
+                                        <KeyboardArrowDown fontSize="small" color="action" />
+                                    ))}
                             </Stack>
                         ),
                         menuActions: [
-                            ...(!isReallocation
+                            ...(supportsEntries && !isReallocation
                                 ? [
                                       {
-                                          label: t("transaction.entries.add_button", {
-                                              defaultValue: "Adicionar valor/data",
-                                          }),
+                                          label: t("common.add"),
                                           icon: <Add fontSize="small" />,
                                           onClick: () => {
                                               setEditingEntry(null);
@@ -230,6 +241,7 @@ function TransactionItem({
                 />
             </Box>
 
+            {supportsEntries && (
             <Collapse in={expanded} timeout="auto" unmountOnExit>
                 <Box
                     sx={{
@@ -241,8 +253,19 @@ function TransactionItem({
                 >
                     <Stack spacing={0.75}>
                         {entries.map((entry, idx) => {
-                            const entryStatus = entry.status ?? status;
+                            const rawEntryStatus = entry.status ?? status;
+                            const isEntryOverdue =
+                                rawEntryStatus === "transaction.status.overdue" ||
+                                (rawEntryStatus === "transaction.status.pending" &&
+                                    !!entry.date &&
+                                    dayjs(entry.date).isBefore(dayjs(), "day"));
+                            const entryStatus = isEntryOverdue
+                                ? "transaction.status.overdue"
+                                : rawEntryStatus;
                             const isCompleted = entryStatus === "transaction.status.completed";
+                            const entryPaymentLabel =
+                                entry.creditCardName ??
+                                (entry.paymentMethod ? t(entry.paymentMethod) : null);
                             return (
                                 <Stack
                                     key={entry.id ?? idx}
@@ -260,6 +283,7 @@ function TransactionItem({
                                     <Box sx={{ minWidth: 0, flex: 1 }}>
                                         <Typography variant="caption" fontWeight={600} display="block">
                                             {formatDate(entry.date)}
+                                            {entryPaymentLabel ? ` • ${entryPaymentLabel}` : ""}
                                         </Typography>
                                         {entry.note && (
                                             <Typography variant="caption" color="text.secondary" noWrap display="block">
@@ -273,7 +297,7 @@ function TransactionItem({
                                     <Chip
                                         size="small"
                                         label={t(entryStatus)}
-                                        color={isCompleted ? "success" : "warning"}
+                                        color={isCompleted ? "success" : isEntryOverdue ? "error" : "warning"}
                                         variant={isCompleted ? "filled" : "outlined"}
                                         onClick={(e) => {
                                             e.stopPropagation();
@@ -332,15 +356,14 @@ function TransactionItem({
                                     }}
                                     sx={{ alignSelf: "flex-start" }}
                                 >
-                                    {t("transaction.entries.add_button", {
-                                        defaultValue: "Adicionar valor/data",
-                                    })}
+                                    {t("common.add")}
                                 </Button>
                             </>
                         )}
                     </Stack>
                 </Box>
             </Collapse>
+            )}
 
             <TransactionForm
                 data={transaction}
@@ -351,16 +374,18 @@ function TransactionItem({
                 onExternalClose={() => setEditOpen(false)}
             />
 
-            <QuickEntryDialog
-                open={quickEntryOpen}
-                onClose={() => {
-                    setQuickEntryOpen(false);
-                    setEditingEntry(null);
-                }}
-                transactionId={transaction.id}
-                transactionDescription={translatedDesc}
-                entry={editingEntry}
-            />
+            {supportsEntries && (
+                <QuickEntryDialog
+                    open={quickEntryOpen}
+                    onClose={() => {
+                        setQuickEntryOpen(false);
+                        setEditingEntry(null);
+                    }}
+                    transactionId={transaction.id}
+                    transactionDescription={translatedDesc}
+                    entry={editingEntry}
+                />
+            )}
         </>
     );
 }
@@ -385,6 +410,10 @@ export function TransactionList({
     const { t } = useTranslation();
     const navigate = useNavigate();
     const paths = usePaths();
+
+    const activeEnvelope = allEnvelopes?.find((env) => env.id === envelopeId);
+    const supportsEntries =
+        activeEnvelope?.name !== "debts" && activeEnvelope?.name !== "goals";
 
     const [addFormOpen, setAddFormOpen] = useState(false);
 
@@ -451,6 +480,7 @@ export function TransactionList({
                             getTranslatedDescription={getTranslatedDescription}
                             envelopeId={envelopeId}
                             allEnvelopes={allEnvelopes}
+                            supportsEntries={supportsEntries}
                             hideDivider={hideDivider}
                         />
                     )}

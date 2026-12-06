@@ -97,9 +97,11 @@ export function TransactionItem({
                                     }}
                                 />
                             </Box>
-                            <Typography variant="caption" color="text.secondary">
-                                {transaction.creditCardName ?? t(paymentMethod)}
-                            </Typography>
+                            {(transaction.creditCardName || paymentMethod) && (
+                                <Typography variant="caption" color="text.secondary">
+                                    {transaction.creditCardName ?? (paymentMethod ? t(paymentMethod) : "")}
+                                </Typography>
+                            )}
                             <Typography variant="caption" color="text.secondary">
                                 &bull; {formatDate(date)}
                             </Typography>

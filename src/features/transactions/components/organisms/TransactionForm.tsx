@@ -1,7 +1,6 @@
 import {
     Box,
     Button,
-    Divider,
     FormControl,
     IconButton,
     InputLabel,
@@ -13,6 +12,7 @@ import {
     Tooltip,
     Typography,
 } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import { Add, DeleteOutline } from "@mui/icons-material";
 import { CurrencyInput } from "src/shared/ui/molecules/CurrencyInput";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -34,6 +34,7 @@ import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
 import { fCurrency } from "src/utils/format-number";
 import { useTranslation } from "react-i18next";
 import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
+import { filterCardsByPaymentMethod } from "src/types/CreditCards";
 
 type EntryDraft = {
     id?: string;
@@ -41,6 +42,8 @@ type EntryDraft = {
     date: Dayjs | null;
     note: string;
     status: TransactionsStatus;
+    paymentMethod: PaymentMethod;
+    creditCardId: string;
 };
 
 type TransactionFormProps = {
@@ -53,11 +56,17 @@ type TransactionFormProps = {
     onExternalClose?: () => void;
 };
 
-const createEmptyEntry = (status: TransactionsStatus = "transaction.status.pending"): EntryDraft => ({
+const createEmptyEntry = (
+    status: TransactionsStatus = "transaction.status.pending",
+    paymentMethod: PaymentMethod = "envelope.transaction.payment_method.DebitCard",
+    creditCardId = ""
+): EntryDraft => ({
     amount: "",
     date: dayjs(),
     note: "",
     status,
+    paymentMethod,
+    creditCardId,
 });
 
 export function TransactionForm({
@@ -75,32 +84,41 @@ export function TransactionForm({
     const [open, setOpen] = useState(false);
     const handleOpen = () => setOpen(true);
 
-    const buildInitialEntries = useCallback((tx?: Transactions): EntryDraft[] => {
-        if (!tx) return [createEmptyEntry()];
-        if (tx.entries && tx.entries.length > 0) {
-            return tx.entries.map((entry) => ({
-                id: entry.id,
-                amount: String(entry.amount ?? ""),
-                date: entry.date ? dayjs(entry.date) : dayjs(),
-                note: entry.note ?? "",
-                status: entry.status ?? tx.status ?? "transaction.status.pending",
-            }));
-        }
-        return [
-            {
-                amount: String(tx.amount ?? ""),
-                date: tx.date ? dayjs(tx.date) : dayjs(),
-                note: "",
-                status: tx.status ?? "transaction.status.pending",
-            },
-        ];
-    }, []);
+    const activeEnvelope = allEnvelopes.find((env) => env.id === envelopeId);
+    const supportsEntries =
+        activeEnvelope?.name !== "debts" && activeEnvelope?.name !== "goals";
+
+    const buildInitialEntries = useCallback(
+        (tx?: Transactions): EntryDraft[] => {
+            if (!tx) return [createEmptyEntry()];
+            const fallbackMethod: PaymentMethod =
+                tx.paymentMethod ?? "envelope.transaction.payment_method.DebitCard";
+            if (supportsEntries && tx.entries && tx.entries.length > 0) {
+                return tx.entries.map((entry) => ({
+                    id: entry.id,
+                    amount: String(entry.amount ?? ""),
+                    date: entry.date ? dayjs(entry.date) : dayjs(),
+                    note: entry.note ?? "",
+                    status: entry.status ?? tx.status ?? "transaction.status.pending",
+                    paymentMethod: entry.paymentMethod ?? fallbackMethod,
+                    creditCardId: entry.creditCardId ?? (entry.paymentMethod ? "" : tx.creditCardId ?? ""),
+                }));
+            }
+            return [
+                {
+                    amount: String(tx.amount ?? ""),
+                    date: tx.date ? dayjs(tx.date) : dayjs(),
+                    note: "",
+                    status: tx.status ?? "transaction.status.pending",
+                    paymentMethod: fallbackMethod,
+                    creditCardId: tx.creditCardId ?? "",
+                },
+            ];
+        },
+        [supportsEntries]
+    );
 
     const [description, setDescription] = useState(data ? data.description : "");
-    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
-        data ? data.paymentMethod : "envelope.transaction.payment_method.DebitCard"
-    );
-    const [creditCardId, setCreditCardId] = useState<string>(data?.creditCardId ?? "");
     const [entries, setEntries] = useState<EntryDraft[]>(() => buildInitialEntries(data));
 
     const { data: creditCardsData } = useAllCreditCards();
@@ -116,8 +134,6 @@ export function TransactionForm({
 
     const clearTransactionForm = useCallback(() => {
         setDescription("");
-        setCreditCardId("");
-        setPaymentMethod("envelope.transaction.payment_method.DebitCard");
         setEntries([createEmptyEntry()]);
         setError(null);
         setErrorDescription(null);
@@ -137,10 +153,6 @@ export function TransactionForm({
     useEffect(() => {
         if (open) {
             setDescription(data ? data.description : "");
-            setPaymentMethod(
-                data ? data.paymentMethod : "envelope.transaction.payment_method.DebitCard"
-            );
-            setCreditCardId(data?.creditCardId ?? "");
             setEntries(buildInitialEntries(data));
             setError(null);
             setErrorDescription(null);
@@ -200,12 +212,25 @@ export function TransactionForm({
         );
     };
 
-    const handleSelectChange = (event: SelectChangeEvent<PaymentMethod>) => {
+    const handleEntryPaymentMethodChange = (
+        index: number,
+        event: SelectChangeEvent<PaymentMethod>
+    ) => {
         const value = event.target.value as PaymentMethod;
-        setPaymentMethod(value);
-        if (value !== "envelope.transaction.payment_method.CreditCard") {
-            setCreditCardId("");
-        }
+        const matchingCards = filterCardsByPaymentMethod(creditCards, value);
+        setEntries((prev) =>
+            prev.map((item, i) =>
+                i === index
+                    ? {
+                          ...item,
+                          paymentMethod: value,
+                          creditCardId: matchingCards.some((c) => c.id === item.creditCardId)
+                              ? item.creditCardId
+                              : "",
+                      }
+                    : item
+            )
+        );
     };
 
     const handleTransactionSubmit = async () => {
@@ -216,15 +241,22 @@ export function TransactionForm({
         setIsPending(true);
         setError(null);
 
-        const isCreditCard =
-            paymentMethod === "envelope.transaction.payment_method.CreditCard";
-        const formattedEntries = entries.map((entry) => ({
-            id: entry.id,
-            amount: Number(entry.amount),
-            date: (entry.date ?? dayjs()).format("YYYY-MM-DD"),
-            note: entry.note.trim() || undefined,
-            status: entry.status,
-        }));
+        const formattedEntries = entries.map((entry) => {
+            const isCardMethod =
+                entry.paymentMethod === "envelope.transaction.payment_method.CreditCard" ||
+                entry.paymentMethod === "envelope.transaction.payment_method.DebitCard";
+            return {
+                id: entry.id,
+                amount: Number(entry.amount),
+                date: (entry.date ?? dayjs()).format("YYYY-MM-DD"),
+                note: entry.note.trim() || undefined,
+                status: entry.status,
+                paymentMethod: entry.paymentMethod,
+                creditCardId: isCardMethod ? entry.creditCardId || undefined : undefined,
+            };
+        });
+
+        const singleEntry = formattedEntries.length === 1 ? formattedEntries[0] : undefined;
 
         const latestEntryDate = entries.reduce<Dayjs>(
             (latest, current) => {
@@ -242,13 +274,13 @@ export function TransactionForm({
                     amount: String(totalAmount),
                     status: data.status,
                     envelopeId,
-                    paymentMethod,
-                    creditCardId: isCreditCard ? creditCardId || undefined : undefined,
+                    paymentMethod: singleEntry?.paymentMethod,
+                    creditCardId: singleEntry?.creditCardId,
                     date: latestEntryDate,
                     referenceYear: data.referenceYear ?? year,
                     referenceMonth: data.referenceMonth ?? month,
                     type: data.type ?? "Debit",
-                    entries: formattedEntries,
+                    ...(supportsEntries ? { entries: formattedEntries } : {}),
                 });
             } else {
                 await createMutation.mutateAsync({
@@ -256,13 +288,13 @@ export function TransactionForm({
                     amount: String(totalAmount),
                     status: "transaction.status.pending",
                     envelopeId,
-                    paymentMethod,
-                    creditCardId: isCreditCard ? creditCardId || undefined : undefined,
+                    paymentMethod: singleEntry?.paymentMethod,
+                    creditCardId: singleEntry?.creditCardId,
                     date: latestEntryDate,
                     referenceYear: year,
                     referenceMonth: month,
                     type: "Debit",
-                    entries: formattedEntries,
+                    ...(supportsEntries ? { entries: formattedEntries } : {}),
                 });
             }
 
@@ -319,7 +351,7 @@ export function TransactionForm({
             }
         >
             <Box
-                gap={1.5}
+                gap={2}
                 display="flex"
                 flexDirection="column"
                 alignItems="center"
@@ -327,7 +359,7 @@ export function TransactionForm({
                 sx={{ width: "100%" }}
             >
                 <Typography variant="h3" noWrap>
-                    {t("envelope.transaction.tabs.transaction")}
+                    {data ? data.description : t("envelope.transaction.tabs.transaction")}
                 </Typography>
                 {error && (
                     <Typography variant="caption" color="error">
@@ -347,103 +379,76 @@ export function TransactionForm({
                     helperText={errorDescription ?? ""}
                 />
 
-                <FormControl fullWidth>
-                    <InputLabel id="payment-method-select-label">
-                        {t("envelope.transaction.payment_method_label")}
-                    </InputLabel>
-                    <Select
-                        labelId="payment-method-select-label"
-                        id="payment-method-select"
-                        label={t("envelope.transaction.payment_method_label")}
-                        sx={{ width: "100%" }}
-                        name="paymentMethod"
-                        value={paymentMethod}
-                        onChange={handleSelectChange}
-                    >
-                        {allPaymentMethod.map((f, index) => {
-                            if (f === "envelope.transaction.payment_method.Reallocation") {
-                                return null;
-                            }
-                            if (
-                                f === "envelope.transaction.payment_method.CreditCard" &&
-                                creditCards.length === 0
-                            ) {
-                                return null;
-                            }
-                            return (
-                                <MenuItem key={index} value={f}>
-                                    <Stack direction="row" spacing={1} alignItems="center">
-                                        <span>{t(f)}</span>
-                                    </Stack>
-                                </MenuItem>
-                            );
-                        })}
-                    </Select>
-                </FormControl>
-
-                {paymentMethod === "envelope.transaction.payment_method.CreditCard" &&
-                    creditCards.length > 0 && (
-                        <FormControl fullWidth>
-                            <InputLabel id="credit-card-select-label">
-                                {t("envelope.transaction.payment_method.CreditCard")}
-                            </InputLabel>
-                            <Select
-                                labelId="credit-card-select-label"
-                                id="credit-card-select"
-                                label={t("envelope.transaction.payment_method.CreditCard")}
-                                sx={{ width: "100%" }}
-                                value={creditCardId}
-                                onChange={(e) => setCreditCardId(e.target.value)}
-                            >
-                                {creditCards.map((card) => (
-                                    <MenuItem key={card.id} value={card.id}>
-                                        {card.name} ({card.flag})
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
-                    )}
-
-                <Divider sx={{ width: "100%", my: 0.5 }} />
-
                 <Box sx={{ width: "100%" }}>
-                    <Stack
-                        direction="row"
-                        alignItems="center"
-                        justifyContent="space-between"
-                        sx={{ mb: 1 }}
-                    >
-                        <Typography variant="subtitle2" color="text.secondary">
-                            {t("transaction.entries.section_title", {
-                                defaultValue: "Datas e valores",
-                            })}
-                        </Typography>
-                        {entries.length > 1 && (
+                    {supportsEntries && entries.length > 1 && (
+                        <Stack
+                            direction="row"
+                            alignItems="center"
+                            justifyContent="space-between"
+                            sx={{ mb: 1.5 }}
+                        >
+                            <Typography variant="subtitle2" color="text.secondary">
+                                {t("transaction.entries.section_title")}
+                            </Typography>
                             <Typography variant="subtitle2" color="primary.main" fontWeight={700}>
-                                {t("transaction.entries.total", { defaultValue: "Total" })}:{" "}
+                                {t("transaction.entries.total")}:{" "}
                                 {fCurrency(totalAmount)}
                             </Typography>
-                        )}
-                    </Stack>
+                        </Stack>
+                    )}
 
                     <LocalizationProvider dateAdapter={AdapterDayjs}>
                         <Stack
-                            spacing={1.25}
-                            sx={{ maxHeight: 260, overflowY: "auto", pr: 0.5, pt: 0.5 }}
+                            spacing={1.5}
+                            sx={
+                                supportsEntries && entries.length > 1
+                                    ? { maxHeight: 340, overflowY: "auto", pr: 0.5 }
+                                    : undefined
+                            }
                         >
                             {entries.map((entry, index) => (
                                 <Box
                                     key={entry.id ?? index}
-                                    sx={{
-                                        p: 1.25,
-                                        borderRadius: 1.5,
-                                        border: (theme) => `1px solid ${theme.palette.divider}`,
-                                        bgcolor: "background.neutral",
-                                    }}
+                                    sx={
+                                        supportsEntries && entries.length > 1
+                                            ? {
+                                                  p: 1.5,
+                                                  borderRadius: 1.5,
+                                                  bgcolor: (theme) =>
+                                                      alpha(theme.palette.grey[500], 0.08),
+                                              }
+                                            : undefined
+                                    }
                                 >
-                                    <Stack direction="row" spacing={1} alignItems="center">
+                                    {supportsEntries && entries.length > 1 && (
+                                        <Stack
+                                            direction="row"
+                                            alignItems="center"
+                                            justifyContent="space-between"
+                                            sx={{ mb: 1 }}
+                                        >
+                                            <Typography
+                                                variant="caption"
+                                                fontWeight={700}
+                                                color="text.secondary"
+                                            >
+                                                #{index + 1}
+                                            </Typography>
+                                            <Tooltip title={t("common.delete")}>
+                                                <IconButton
+                                                    size="small"
+                                                    color="error"
+                                                    onClick={() => handleRemoveEntryRow(index)}
+                                                >
+                                                    <DeleteOutline fontSize="small" />
+                                                </IconButton>
+                                            </Tooltip>
+                                        </Stack>
+                                    )}
+
+                                    <Stack direction="row" spacing={1.5} alignItems="center">
                                         <CurrencyInput
-                                            size="small"
+                                            size={entries.length > 1 ? "small" : "medium"}
                                             fullWidth
                                             name={`entry-amount-${index}`}
                                             label={t("envelope.transaction.amount")}
@@ -459,31 +464,96 @@ export function TransactionForm({
                                             }
                                             format="DD/MM/YYYY"
                                             slotProps={{
-                                                textField: { size: "small", fullWidth: true },
+                                                textField: {
+                                                    size: entries.length > 1 ? "small" : "medium",
+                                                    fullWidth: true,
+                                                },
                                             }}
                                         />
-                                        {entries.length > 1 && (
-                                            <Tooltip
-                                                title={t("common.delete")}
-                                            >
-                                                <IconButton
-                                                    size="small"
-                                                    color="error"
-                                                    onClick={() => handleRemoveEntryRow(index)}
-                                                >
-                                                    <DeleteOutline fontSize="small" />
-                                                </IconButton>
-                                            </Tooltip>
-                                        )}
                                     </Stack>
+
+                                    <Stack direction="row" spacing={1.5} sx={{ mt: 1.5 }}>
+                                        <FormControl
+                                            fullWidth
+                                            size={entries.length > 1 ? "small" : "medium"}
+                                        >
+                                            <InputLabel id={`entry-payment-method-label-${index}`}>
+                                                {t("envelope.transaction.payment_method_label")}
+                                            </InputLabel>
+                                            <Select
+                                                labelId={`entry-payment-method-label-${index}`}
+                                                label={t("envelope.transaction.payment_method_label")}
+                                                value={entry.paymentMethod}
+                                                onChange={(e) =>
+                                                    handleEntryPaymentMethodChange(index, e)
+                                                }
+                                            >
+                                                {allPaymentMethod.map((f, idx) => {
+                                                    if (
+                                                        f ===
+                                                        "envelope.transaction.payment_method.Reallocation"
+                                                    ) {
+                                                        return null;
+                                                    }
+                                                    if (
+                                                        f ===
+                                                            "envelope.transaction.payment_method.CreditCard" &&
+                                                        filterCardsByPaymentMethod(creditCards, f).length === 0
+                                                    ) {
+                                                        return null;
+                                                    }
+                                                    return (
+                                                        <MenuItem key={idx} value={f}>
+                                                            {t(f)}
+                                                        </MenuItem>
+                                                    );
+                                                })}
+                                            </Select>
+                                        </FormControl>
+
+                                        {(() => {
+                                            const entryCards = filterCardsByPaymentMethod(
+                                                creditCards,
+                                                entry.paymentMethod
+                                            );
+                                            if (entryCards.length === 0) return null;
+                                            return (
+                                                <FormControl
+                                                    fullWidth
+                                                    size={entries.length > 1 ? "small" : "medium"}
+                                                >
+                                                    <InputLabel id={`entry-credit-card-label-${index}`}>
+                                                        {t(entry.paymentMethod)}
+                                                    </InputLabel>
+                                                    <Select
+                                                        labelId={`entry-credit-card-label-${index}`}
+                                                        label={t(entry.paymentMethod)}
+                                                        value={entry.creditCardId}
+                                                        onChange={(e) =>
+                                                            handleEntryChange(
+                                                                index,
+                                                                "creditCardId",
+                                                                e.target.value
+                                                            )
+                                                        }
+                                                    >
+                                                        {entryCards.map((card) => (
+                                                            <MenuItem key={card.id} value={card.id}>
+                                                                {card.name} ({card.flag})
+                                                            </MenuItem>
+                                                        ))}
+                                                    </Select>
+                                                </FormControl>
+                                            );
+                                        })()}
+                                    </Stack>
+
                                     {entries.length > 1 && (
                                         <TextField
                                             size="small"
                                             fullWidth
-                                            sx={{ mt: 1 }}
-                                            label={t("transaction.entries.note_label", {
-                                                defaultValue: "Observação (opcional)",
-                                            })}
+                                            sx={{ mt: 1.5 }}
+                                            label={t("transaction.entries.note_label")}
                                             value={entry.note}
                                             onChange={(e) =>
                                                 handleEntryChange(index, "note", e.target.value)
@@ -496,23 +566,22 @@ export function TransactionForm({
                     </LocalizationProvider>
 
                     {errorEntries && (
-                        <Typography variant="caption" color="error" sx={{ mt: 0.5, display: "block" }}>
+                        <Typography variant="caption" color="error" sx={{ mt: 0.75, display: "block" }}>
                             {errorEntries}
                         </Typography>
                     )}
 
-                    <Button
-                        fullWidth
-                        size="small"
-                        variant="outlined"
-                        startIcon={<Add />}
-                        onClick={handleAddEntryRow}
-                        sx={{ mt: 1.25 }}
-                    >
-                        {t("transaction.entries.add_another", {
-                            defaultValue: "Adicionar outra data e valor",
-                        })}
-                    </Button>
+                    {supportsEntries && (
+                        <Button
+                            size="small"
+                            variant="text"
+                            startIcon={<Add />}
+                            onClick={handleAddEntryRow}
+                            sx={{ mt: 1.5 }}
+                        >
+                            {t("common.add")}
+                        </Button>
+                    )}
                 </Box>
             </Box>
         </TransitionsModal>

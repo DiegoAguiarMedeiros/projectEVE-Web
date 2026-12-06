@@ -42,6 +42,7 @@ const PAYMENT_METHOD_ICONS: Record<PaymentMethod, string> = {
   "envelope.transaction.payment_method.DebitCard": "solar:card-bold",
   "envelope.transaction.payment_method.Cash": "solar:wallet-money-bold",
   "envelope.transaction.payment_method.BankTransfer": "solar:transfer-horizontal-bold",
+  "envelope.transaction.payment_method.DirectDebit": "solar:bank-bold",
   "envelope.transaction.payment_method.Pix": "ic:baseline-pix",
   "envelope.transaction.payment_method.Ticket": "solar:document-bold",
   "envelope.transaction.payment_method.Reallocation": "solar:transfer-vertical-bold-duotone",

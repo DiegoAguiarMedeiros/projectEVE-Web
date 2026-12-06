@@ -7,6 +7,7 @@ import { allPaymentMethod, PaymentMethod } from "src/types/Transactions";
 import { useCreateFixedExpenses } from "src/features/settings/api/useCreateFixedExpenses";
 import { useUpdateFixedExpenses } from "src/features/settings/api/useUpdateFixedExpenses";
 import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
+import { filterCardsByPaymentMethod } from "src/types/CreditCards";
 import { useTranslation } from "react-i18next";
 import { CurrencyInput } from "src/shared/ui/molecules/CurrencyInput";
 
@@ -90,7 +91,9 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
         setIsPending(true);
         setError(null);
 
-        const isCreditCard = fixedExpense.paymentMethod === "envelope.transaction.payment_method.CreditCard";
+        const isCardMethod =
+            fixedExpense.paymentMethod === "envelope.transaction.payment_method.CreditCard" ||
+            fixedExpense.paymentMethod === "envelope.transaction.payment_method.DebitCard";
         try {
             if (data) {
                 await updateMutation.mutateAsync({
@@ -100,7 +103,7 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
                     amount: fixedExpense.amount,
                     paymentDay: fixedExpense.paymentDay,
                     paymentMethod: fixedExpense.paymentMethod,
-                    creditCardId: isCreditCard ? fixedExpense.creditCardId : undefined,
+                    creditCardId: isCardMethod ? fixedExpense.creditCardId : undefined,
                 });
             } else {
                 await createMutation.mutateAsync({
@@ -109,7 +112,7 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
                     paymentDay: fixedExpense.paymentDay,
                     envelopeId: fixedExpense.envelopeId,
                     paymentMethod: fixedExpense.paymentMethod,
-                    creditCardId: isCreditCard ? fixedExpense.creditCardId : undefined,
+                    creditCardId: isCardMethod ? fixedExpense.creditCardId : undefined,
                 });
             }
             clearForm();
@@ -184,10 +187,11 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
     const handlePaymentMethodChange = (event: SelectChangeEvent<PaymentMethod>) => {
         const value = event.target.value as PaymentMethod;
         setPaymentMethod(value);
-        if (value !== "envelope.transaction.payment_method.CreditCard") {
+        const matchingCards = filterCardsByPaymentMethod(creditCards, value);
+        if (matchingCards.length === 0) {
             setCreditCardId("");
-        } else if (!creditCardId && creditCards.length > 0) {
-            setCreditCardId(creditCards[0].id);
+        } else if (!matchingCards.some((c) => c.id === creditCardId)) {
+            setCreditCardId(matchingCards[0].id);
         }
     };
 
@@ -305,7 +309,10 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
                             if (method === "envelope.transaction.payment_method.Reallocation") {
                                 return null;
                             }
-                            if (method === "envelope.transaction.payment_method.CreditCard" && creditCards.length === 0) {
+                            if (
+                                method === "envelope.transaction.payment_method.CreditCard" &&
+                                filterCardsByPaymentMethod(creditCards, method).length === 0
+                            ) {
                                 return null;
                             }
                             return (
@@ -319,25 +326,29 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
                     </Select>
                 </FormControl>
 
-                {paymentMethod === "envelope.transaction.payment_method.CreditCard" && creditCards.length > 0 && (
-                    <FormControl fullWidth sx={{ mb: 3 }}>
-                        <InputLabel id="fixed-expense-credit-card-label">{t('envelope.transaction.payment_method.CreditCard')}</InputLabel>
-                        <Select
-                            labelId="fixed-expense-credit-card-label"
-                            id="fixed-expense-credit-card-select"
-                            label={t('envelope.transaction.payment_method.CreditCard')}
-                            sx={{ width: "100%" }}
-                            value={creditCardId}
-                            onChange={(e) => setCreditCardId(e.target.value)}
-                        >
-                            {creditCards.map((card) => (
-                                <MenuItem key={card.id} value={card.id}>
-                                    {card.name} ({card.flag})
-                                </MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl>
-                )}
+                {(() => {
+                    const filteredCards = filterCardsByPaymentMethod(creditCards, paymentMethod);
+                    if (filteredCards.length === 0) return null;
+                    return (
+                        <FormControl fullWidth sx={{ mb: 3 }}>
+                            <InputLabel id="fixed-expense-credit-card-label">{t(paymentMethod)}</InputLabel>
+                            <Select
+                                labelId="fixed-expense-credit-card-label"
+                                id="fixed-expense-credit-card-select"
+                                label={t(paymentMethod)}
+                                sx={{ width: "100%" }}
+                                value={creditCardId}
+                                onChange={(e) => setCreditCardId(e.target.value)}
+                            >
+                                {filteredCards.map((card) => (
+                                    <MenuItem key={card.id} value={card.id}>
+                                        {card.name} ({card.flag})
+                                    </MenuItem>
+                                ))}
+                            </Select>
+                        </FormControl>
+                    );
+                })()}
 
             </Box >
         </TransitionsModal>

@@ -1,9 +1,9 @@
-import { Box, Button, FormControl, IconButton, InputLabel, MenuItem, Select, SelectChangeEvent, TextField, Typography } from "@mui/material";
+import { Box, Button, FormControl, InputLabel, MenuItem, Select, SelectChangeEvent, Stack, TextField, Typography } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
 import TransitionsModal from "src/shared/ui/organisms/transitionsModal/transitionsModal";
 import { useCreateCreditCards } from "src/features/settings/api/useCreateCreditCards";
 import { useUpdateCreditCards } from "src/features/settings/api/useUpdateCreditCards";
-import { allFlags, CreditCards, CreditCardsPost, Flags } from "src/types/CreditCards";
+import { allCardTypes, allFlags, CardType, CreditCards, CreditCardsPost, Flags } from "src/types/CreditCards";
 import { useTranslation } from "react-i18next";
 
 
@@ -31,25 +31,42 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
 
     const [name, setName] = useState(data ? data.name : "");
     const [flag, setFlag] = useState<Flags>(data ? data.flag : "Visa");
+    const [type, setType] = useState<CardType>(data?.type ?? "Credit");
+    const [closingDay, setClosingDay] = useState<string>(data?.closingDay ? String(data.closingDay) : "");
+    const [dueDay, setDueDay] = useState<string>(data?.dueDay ? String(data.dueDay) : "");
     const [errorName, setErrorName] = useState<string | null>(null);
     const [erroFlag, setErroFlag] = useState<string | null>(null);
+    const [errorClosingDay, setErrorClosingDay] = useState<string | null>(null);
+    const [errorDueDay, setErrorDueDay] = useState<string | null>(null);
+
+    const supportsCredit = type === "Credit" || type === "Both";
 
     useEffect(() => {
         if (open) {
             setName(data ? data.name : "");
             setFlag(data ? data.flag : "Visa");
+            setType(data?.type ?? "Credit");
+            setClosingDay(data?.closingDay ? String(data.closingDay) : "");
+            setDueDay(data?.dueDay ? String(data.dueDay) : "");
             setErrorName(null);
             setErroFlag(null);
+            setErrorClosingDay(null);
+            setErrorDueDay(null);
             setError(null);
         }
     }, [open, data]);
 
     const clearForm = () => {
-        setName("")
-        setFlag("Visa")
-        setErrorName(null)
-        setErroFlag(null)
-        setError(null)
+        setName("");
+        setFlag("Visa");
+        setType("Credit");
+        setClosingDay("");
+        setDueDay("");
+        setErrorName(null);
+        setErroFlag(null);
+        setErrorClosingDay(null);
+        setErrorDueDay(null);
+        setError(null);
     };
 
 
@@ -71,6 +88,9 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
                     id: data.id,
                     name: creditCards.name,
                     flag: creditCards.flag,
+                    type: creditCards.type,
+                    closingDay: creditCards.closingDay,
+                    dueDay: creditCards.dueDay,
                     active: data.active!,
                     userId: data.userId!,
                 });
@@ -78,6 +98,9 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
                 await createMutation.mutateAsync({
                     name: creditCards.name,
                     flag: creditCards.flag,
+                    type: creditCards.type,
+                    closingDay: creditCards.closingDay,
+                    dueDay: creditCards.dueDay,
                 });
             }
 
@@ -90,10 +113,36 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
         }
     };
 
+    const validateDay = useCallback(
+        (raw: string, setErr: (msg: string | null) => void) => {
+            if (!raw.trim()) {
+                setErr(null);
+                return true;
+            }
+            const num = Number(raw);
+            if (!Number.isInteger(num) || num < 1 || num > 31) {
+                setErr(t("settings.credit_card.validation.day_range"));
+                return false;
+            }
+            setErr(null);
+            return true;
+        },
+        [t]
+    );
 
     const handleSubmit = async () => {
-        if (validateName() && validateFlag()) {
-            await submitAction({ name, flag });
+        const isNameValid = validateName();
+        const isFlagValid = validateFlag();
+        const isClosingValid = !supportsCredit || validateDay(closingDay, setErrorClosingDay);
+        const isDueValid = !supportsCredit || validateDay(dueDay, setErrorDueDay);
+        if (isNameValid && isFlagValid && isClosingValid && isDueValid) {
+            await submitAction({
+                name,
+                flag,
+                type,
+                closingDay: supportsCredit && closingDay.trim() ? Number(closingDay) : null,
+                dueDay: supportsCredit && dueDay.trim() ? Number(dueDay) : null,
+            });
         }
     };
 
@@ -161,26 +210,71 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     onBlur={validateName}
-                    sx={{ mb: 3 }}
                     error={!!errorName}
                     helperText={errorName ?? ""}
                 />
-                <FormControl fullWidth>
-                    <InputLabel id="demo-simple-select-label">{t('settings.credit_card.flag')}</InputLabel>
-                    <Select
-                        labelId="demo-simple-select-label"
-                        id="demo-simple-select"
-                        label={t('settings.credit_card.flag')}
-                        sx={{ width: "100%", mb: 3 }}
-                        name="flag"
-                        value={flag}
-                        onChange={handleSelectChange}
-                    >
-                        {allFlags.map((f) => (
-                            <MenuItem key={f} value={f}>{f}</MenuItem>
-                        ))}
-                    </Select>
-                </FormControl>
+                <Stack direction="row" spacing={1.5} sx={{ width: "100%" }}>
+                    <FormControl fullWidth>
+                        <InputLabel id="card-flag-select-label">{t('settings.credit_card.flag')}</InputLabel>
+                        <Select
+                            labelId="card-flag-select-label"
+                            id="card-flag-select"
+                            label={t('settings.credit_card.flag')}
+                            name="flag"
+                            value={flag}
+                            onChange={handleSelectChange}
+                        >
+                            {allFlags.map((f) => (
+                                <MenuItem key={f} value={f}>{f}</MenuItem>
+                            ))}
+                        </Select>
+                    </FormControl>
+                    <FormControl fullWidth>
+                        <InputLabel id="card-type-select-label">{t('settings.credit_card.type')}</InputLabel>
+                        <Select
+                            labelId="card-type-select-label"
+                            id="card-type-select"
+                            label={t('settings.credit_card.type')}
+                            name="type"
+                            value={type}
+                            onChange={(e) => setType(e.target.value as CardType)}
+                        >
+                            {allCardTypes.map((cardType) => (
+                                <MenuItem key={cardType} value={cardType}>
+                                    {t(`settings.credit_card.types.${cardType}`)}
+                                </MenuItem>
+                            ))}
+                        </Select>
+                    </FormControl>
+                </Stack>
+                {supportsCredit && (
+                    <Stack direction="row" spacing={1.5} sx={{ width: "100%" }}>
+                        <TextField
+                            fullWidth
+                            type="number"
+                            name="closingDay"
+                            label={t('settings.credit_card.closing_day')}
+                            value={closingDay}
+                            onChange={(e) => setClosingDay(e.target.value)}
+                            onBlur={() => validateDay(closingDay, setErrorClosingDay)}
+                            inputProps={{ min: 1, max: 31 }}
+                            error={!!errorClosingDay}
+                            helperText={errorClosingDay ?? ""}
+                        />
+                        <TextField
+                            fullWidth
+                            type="number"
+                            name="dueDay"
+                            label={t('settings.credit_card.due_day')}
+                            value={dueDay}
+                            onChange={(e) => setDueDay(e.target.value)}
+                            onBlur={() => validateDay(dueDay, setErrorDueDay)}
+                            inputProps={{ min: 1, max: 31 }}
+                            error={!!errorDueDay}
+                            helperText={errorDueDay ?? ""}
+                        />
+                    </Stack>
+                )}
             </Box >
         </TransitionsModal>
     );

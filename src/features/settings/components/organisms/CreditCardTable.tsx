@@ -45,12 +45,19 @@ export function CreditCardsTable({ creditCards, table }: CreditCardsTableProps) 
         const handleDeleteCreditCards = () => {
             deleteCreditCards(id)
         }
-        const { name, flag } = row;
+        const { name, flag, type, closingDay, dueDay } = row;
+        const cardTypeLabel = t(`settings.credit_card.types.${type ?? "Credit"}`);
         return (<CustomTableRow
             key={id}
             selected={table.selected.includes(id)}
             onSelectRow={() => table.onSelectRow(id)}
-            rowKeys={[name, flag]}
+            rowKeys={[
+                name,
+                flag,
+                cardTypeLabel,
+                closingDay ? String(closingDay) : "—",
+                dueDay ? String(dueDay) : "—",
+            ]}
             form={<CreditCardForm
                 data={row}
                 buttonIcon={<Iconify icon="solar:pen-bold" />}
@@ -84,6 +91,9 @@ export function CreditCardsTable({ creditCards, table }: CreditCardsTableProps) 
                         headLabel={[
                             { id: "name", label: t('settings.credit_card.table.headers.name') },
                             { id: "flag", label: t('settings.credit_card.table.headers.flag') },
+                            { id: "type", label: t('settings.credit_card.table.headers.type') },
+                            { id: "closingDay", label: t('settings.credit_card.table.headers.closing_day') },
+                            { id: "dueDay", label: t('settings.credit_card.table.headers.due_day') },
                             { id: "" },
                         ]}
                     /> : <></>}
@@ -91,7 +101,7 @@ export function CreditCardsTable({ creditCards, table }: CreditCardsTableProps) 
                     <TableBody>
                         {!creditCards ? (
                             <TableRow>
-                                <TableCell colSpan={3}>
+                                <TableCell colSpan={6}>
                                     <SkeletonLoading count={5} height={60} />
                                 </TableCell>
                             </TableRow>

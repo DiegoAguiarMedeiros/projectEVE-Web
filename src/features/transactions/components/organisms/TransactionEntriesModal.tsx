@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import { TransactionEntry, Transactions, TransactionsStatus } from "src/types/Transactions";
 import { useCurrency } from "src/hooks/useCurrency";
 import { useDateFormat } from "src/hooks/useDateFormat";
+import dayjs from "dayjs";
 import { Scrollbar } from "src/shared/ui/atoms/scrollbar";
 import { QuickEntryDialog } from "src/features/transactions/components/organisms/QuickEntryDialog";
 import {
@@ -66,6 +67,9 @@ export function TransactionEntriesModal({
                       amount: Number(transaction.amount),
                       date: transaction.date,
                       status: transaction.status,
+                      paymentMethod: transaction.paymentMethod,
+                      creditCardId: transaction.creditCardId,
+                      creditCardName: transaction.creditCardName,
                   },
               ];
 
@@ -141,7 +145,6 @@ export function TransactionEntriesModal({
                         <Typography variant="body2" color="text.secondary">
                             {t("transaction.entries.count", {
                                 count: entries.length,
-                                defaultValue: `${entries.length} lançamentos`,
                             })}{" "}
                             - {symbol} {format(totalValue)}
                         </Typography>
@@ -158,9 +161,7 @@ export function TransactionEntriesModal({
                                     setQuickEntryOpen(true);
                                 }}
                             >
-                                {t("transaction.entries.add_button", {
-                                    defaultValue: "Adicionar valor/data",
-                                })}
+                                {t("common.add")}
                             </Button>
                         )}
                         <IconButton onClick={onClose} size="small">
@@ -191,7 +192,7 @@ export function TransactionEntriesModal({
                             }}
                         >
                             <Typography variant="caption" color="text.secondary">
-                                {t("debts_page.installments_modal.total", { defaultValue: "Total" })}
+                                {t("debts_page.installments_modal.total")}
                             </Typography>
                             <Typography variant="subtitle1" fontWeight={700}>
                                 {symbol} {format(totalValue)}
@@ -208,7 +209,7 @@ export function TransactionEntriesModal({
                             }}
                         >
                             <Typography variant="caption" color="text.secondary">
-                                {t("debts_page.installments_modal.paid", { defaultValue: "Pago" })}
+                                {t("debts_page.installments_modal.paid")}
                             </Typography>
                             <Typography variant="subtitle1" fontWeight={700} color="success.main">
                                 {symbol} {format(paidValue)}
@@ -225,9 +226,7 @@ export function TransactionEntriesModal({
                             }}
                         >
                             <Typography variant="caption" color="text.secondary">
-                                {t("debts_page.installments_modal.remaining", {
-                                    defaultValue: "Restante",
-                                })}
+                                {t("debts_page.installments_modal.remaining")}
                             </Typography>
                             <Typography variant="subtitle1" fontWeight={700} color="error.main">
                                 {symbol} {format(remainingValue)}
@@ -243,9 +242,10 @@ export function TransactionEntriesModal({
                                         <TableCell>#</TableCell>
                                         <TableCell>{t("transaction.headers.date")}</TableCell>
                                         <TableCell>
-                                            {t("transaction.entries.note_label", {
-                                                defaultValue: "Observação",
-                                            })}
+                                            {t("transaction.entries.note_label")}
+                                        </TableCell>
+                                        <TableCell>
+                                            {t("transaction.headers.payment_method")}
                                         </TableCell>
                                         <TableCell>{t("transaction.headers.amount")}</TableCell>
                                         <TableCell>{t("transaction.headers.status")}</TableCell>
@@ -254,9 +254,22 @@ export function TransactionEntriesModal({
                                 </TableHead>
                                 <TableBody>
                                     {entries.map((entry, idx) => {
-                                        const entryStatus = entry.status ?? transaction.status;
+                                        const rawEntryStatus = entry.status ?? transaction.status;
+                                        const isEntryOverdue =
+                                            rawEntryStatus === "transaction.status.overdue" ||
+                                            (rawEntryStatus === "transaction.status.pending" &&
+                                                !!entry.date &&
+                                                dayjs(entry.date).isBefore(dayjs(), "day"));
+                                        const entryStatus = isEntryOverdue
+                                            ? "transaction.status.overdue"
+                                            : rawEntryStatus;
                                         const isCompleted =
                                             entryStatus === "transaction.status.completed";
+                                        const entryPaymentLabel =
+                                            entry.creditCardName ??
+                                            (entry.paymentMethod
+                                                ? t(entry.paymentMethod)
+                                                : null);
                                         return (
                                             <TableRow key={entry.id ?? idx} hover>
                                                 <TableCell>#{idx + 1}</TableCell>
@@ -274,12 +287,24 @@ export function TransactionEntriesModal({
                                                     </Typography>
                                                 </TableCell>
                                                 <TableCell>
+                                                    <Typography
+                                                        variant="body2"
+                                                        color={
+                                                            entryPaymentLabel
+                                                                ? "text.primary"
+                                                                : "text.disabled"
+                                                        }
+                                                    >
+                                                        {entryPaymentLabel ?? "—"}
+                                                    </Typography>
+                                                </TableCell>
+                                                <TableCell>
                                                     {symbol} {format(Number(entry.amount))}
                                                 </TableCell>
                                                 <TableCell>
                                                     <Chip
                                                         label={t(entryStatus)}
-                                                        color={isCompleted ? "success" : "warning"}
+                                                        color={isCompleted ? "success" : isEntryOverdue ? "error" : "warning"}
                                                         size="small"
                                                         variant="filled"
                                                         onClick={() => handleToggleEntryStatus(entry)}

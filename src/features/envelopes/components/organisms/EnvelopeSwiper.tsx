@@ -144,12 +144,13 @@ export default function SwiperEnvelop({
         onScroll={handleScrollNative}
         sx={{
           display: "flex",
+          alignItems: "center",
+          flexShrink: 0,
           gap: { xs: 2, md: 1 },
           overflowX: "auto",
           overflowY: "hidden",
           px: { xs: "12.5%", sm: "22.5%", md: 1 },
-          pt: 1,
-          pb: 2,
+          py: 2,
           scrollSnapType: isDragging ? "none" : {
             xs: "x mandatory",
             md: "none",

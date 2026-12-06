@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CreditCard, Delete, Edit } from "@mui/icons-material";
-import { Chip } from "@mui/material";
+import { Chip, Typography } from "@mui/material";
 import { CreditCardForm } from "src/features/settings/components/organisms/CreditCardForm";
 import { CreditCards } from "src/types/CreditCards";
 import { useTranslation } from "react-i18next";
@@ -14,8 +14,14 @@ type CreditCardItemProps = {
 
 export function CreditCardItem({ creditCard, onDelete, hideDivider }: CreditCardItemProps) {
     const { t } = useTranslation();
-    const { id, name, flag } = creditCard;
+    const { id, name, flag, type, closingDay, dueDay } = creditCard;
     const [editOpen, setEditOpen] = useState(false);
+
+    const cardTypeLabel = t(`settings.credit_card.types.${type ?? "Credit"}`);
+    const invoiceInfo = [
+        closingDay ? `${t("settings.credit_card.table.headers.closing_day")}: ${closingDay}` : null,
+        dueDay ? `${t("settings.credit_card.table.headers.due_day")}: ${dueDay}` : null,
+    ].filter(Boolean).join(" • ");
 
     return (
         <>
@@ -27,7 +33,12 @@ export function CreditCardItem({ creditCard, onDelete, hideDivider }: CreditCard
                         icon: <CreditCard sx={{ color: "primary.main", fontSize: 16 }} />,
                     },
                     title: name,
-                    subtitle: <></>,
+                    subtitle: (
+                        <Typography variant="caption" color="text.secondary">
+                            {cardTypeLabel}
+                            {invoiceInfo ? ` • ${invoiceInfo}` : ""}
+                        </Typography>
+                    ),
                     amount: (
                         <Chip
                             label={flag}

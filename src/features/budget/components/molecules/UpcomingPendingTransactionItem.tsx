@@ -11,7 +11,7 @@ import {
 } from "@mui/material";
 import { ArrowUpward, Delete, Edit } from "@mui/icons-material";
 import { Transactions, PaymentMethod, allPaymentMethod } from "src/types/Transactions";
-import { CreditCards } from "src/types/CreditCards";
+import { CreditCards, filterCardsByPaymentMethod } from "src/types/CreditCards";
 import { Envelopes } from "src/types/Envelopes";
 import { useTranslation } from "react-i18next";
 import dayjs from "dayjs";
@@ -26,6 +26,7 @@ const PAYMENT_METHOD_ICONS: Record<PaymentMethod, string> = {
     "envelope.transaction.payment_method.DebitCard": "solar:card-bold",
     "envelope.transaction.payment_method.Cash": "solar:wallet-money-bold",
     "envelope.transaction.payment_method.BankTransfer": "solar:transfer-horizontal-bold",
+    "envelope.transaction.payment_method.DirectDebit": "solar:bank-bold",
     "envelope.transaction.payment_method.Pix": "ic:baseline-pix",
     "envelope.transaction.payment_method.Ticket": "solar:document-bold",
     "envelope.transaction.payment_method.Reallocation": "solar:transfer-vertical-bold-duotone",
@@ -60,17 +61,25 @@ export function UpcomingPendingTransactionItem({
 
     const [editOpen, setEditOpen] = useState(false);
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-    const [creditCardAnchorEl, setCreditCardAnchorEl] = useState<HTMLElement | null>(null);
+    const [cardSubmenu, setCardSubmenu] = useState<{
+        anchor: HTMLElement;
+        method: PaymentMethod;
+    } | null>(null);
 
     const selectablePaymentMethods = allPaymentMethod.filter((m) => {
         if (m === "envelope.transaction.payment_method.Reallocation") return false;
-        if (m === "envelope.transaction.payment_method.CreditCard" && creditCards.length === 0) return false;
+        if (
+            m === "envelope.transaction.payment_method.CreditCard" &&
+            filterCardsByPaymentMethod(creditCards, m).length === 0
+        ) {
+            return false;
+        }
         return true;
     });
 
     const handleClosePopover = () => {
         setAnchorEl(null);
-        setCreditCardAnchorEl(null);
+        setCardSubmenu(null);
     };
 
     const handleSelectPaymentMethod = (paymentMethod: PaymentMethod) => {
@@ -78,8 +87,8 @@ export function UpcomingPendingTransactionItem({
         handleClosePopover();
     };
 
-    const handleSelectCreditCard = (creditCard: CreditCards) => {
-        onMarkAsPaid(transaction, "envelope.transaction.payment_method.CreditCard", creditCard.id);
+    const handleSelectCard = (paymentMethod: PaymentMethod, creditCard: CreditCards) => {
+        onMarkAsPaid(transaction, paymentMethod, creditCard.id);
         handleClosePopover();
     };
 
@@ -161,12 +170,16 @@ export function UpcomingPendingTransactionItem({
             >
                 <MenuList sx={{ p: 0.5 }}>
                     {selectablePaymentMethods.map((method) => {
-                        if (method === "envelope.transaction.payment_method.CreditCard") {
+                        const methodCards = filterCardsByPaymentMethod(creditCards, method);
+                        if (methodCards.length > 0) {
+                            const isSubmenuOpen = cardSubmenu?.method === method;
                             return (
                                 <MenuItem
                                     key={method}
-                                    onMouseEnter={(e) => setCreditCardAnchorEl(e.currentTarget)}
-                                    onMouseLeave={() => setCreditCardAnchorEl(null)}
+                                    onMouseEnter={(e) =>
+                                        setCardSubmenu({ anchor: e.currentTarget, method })
+                                    }
+                                    onMouseLeave={() => setCardSubmenu(null)}
                                     sx={{ position: "relative" }}
                                 >
                                     <ListItemIcon>
@@ -176,17 +189,28 @@ export function UpcomingPendingTransactionItem({
                                     <Iconify icon="eva:chevron-right-fill" width={16} sx={{ ml: 1 }} />
 
                                     <Popover
-                                        open={Boolean(creditCardAnchorEl)}
-                                        anchorEl={creditCardAnchorEl}
-                                        onClose={() => setCreditCardAnchorEl(null)}
+                                        open={isSubmenuOpen}
+                                        anchorEl={isSubmenuOpen ? cardSubmenu.anchor : null}
+                                        onClose={() => setCardSubmenu(null)}
                                         anchorOrigin={{ vertical: "top", horizontal: "right" }}
                                         transformOrigin={{ vertical: "top", horizontal: "left" }}
                                         sx={{ pointerEvents: "none" }}
-                                        slotProps={{ paper: { sx: { pointerEvents: "auto", bgcolor: "background.neutral" }, onMouseLeave: () => setCreditCardAnchorEl(null) } }}
+                                        slotProps={{
+                                            paper: {
+                                                sx: {
+                                                    pointerEvents: "auto",
+                                                    bgcolor: "background.neutral",
+                                                },
+                                                onMouseLeave: () => setCardSubmenu(null),
+                                            },
+                                        }}
                                     >
                                         <MenuList sx={{ p: 0.5 }}>
-                                            {creditCards.map((card) => (
-                                                <MenuItem key={card.id} onClick={() => handleSelectCreditCard(card)}>
+                                            {methodCards.map((card) => (
+                                                <MenuItem
+                                                    key={card.id}
+                                                    onClick={() => handleSelectCard(method, card)}
+                                                >
                                                     <ListItemText>{card.name}</ListItemText>
                                                 </MenuItem>
                                             ))}

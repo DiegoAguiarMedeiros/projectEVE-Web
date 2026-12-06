@@ -1,5 +1,6 @@
 import { api } from "src/api/client";
 import {
+  PaymentMethod,
   TransactionEntry,
   TransactionsPost,
   Transactions,
@@ -43,12 +44,16 @@ export const addTransactionEntry = (data: {
   date: string;
   note?: string;
   status?: TransactionsStatus;
+  paymentMethod?: PaymentMethod;
+  creditCardId?: string;
 }) =>
   api.post<TransactionEntry>(`/transactions/${data.transactionId}/entries`, {
     amount: Number(data.amount),
     date: data.date,
     note: data.note,
     status: data.status,
+    paymentMethod: data.paymentMethod,
+    creditCardId: data.creditCardId,
   });
 
 export const updateTransactionEntry = (data: {
@@ -58,12 +63,16 @@ export const updateTransactionEntry = (data: {
   date?: string;
   note?: string;
   status?: TransactionsStatus;
+  paymentMethod?: PaymentMethod;
+  creditCardId?: string | null;
 }) =>
   api.put<void>(`/transactions/${data.transactionId}/entries/${data.entryId}`, {
     amount: data.amount !== undefined ? Number(data.amount) : undefined,
     date: data.date,
     note: data.note,
     status: data.status,
+    paymentMethod: data.paymentMethod,
+    creditCardId: data.creditCardId,
   });
 
 export const updateTransactionEntryStatus = (data: {
