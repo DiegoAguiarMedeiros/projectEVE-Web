@@ -1,5 +1,6 @@
 import { useCallback } from "react";
-import { Card, TableContainer, Table, TableBody, TablePagination, TableRow, TableCell } from "@mui/material";
+import { formatPaymentMethodLabel } from "src/utils/paymentMethod";
+import { Card, Chip, TableContainer, Table, TableBody, TablePagination, TableRow, TableCell } from "@mui/material";
 import SkeletonLoading from "src/shared/ui/atoms/skeleton/SkeletonLoading";
 import { ITable } from "src/shared/hooks/useTable";
 import { TableNoData } from "src/shared/ui/organisms/table/TableNoData";
@@ -58,7 +59,18 @@ export function FixedExpenseTable({ envelopes, fixedExpenses, table }: FixedExpe
                 t(envelopes.find(envelope => envelope.id === envelopeId)?.name ?? ""),
                 description,
                 fCurrency(amount),
-                creditCardName ?? t(paymentMethod ?? 'envelope.transaction.payment_method.Cash'),
+                <Chip
+                    label={
+                        formatPaymentMethodLabel(
+                            paymentMethod ?? 'envelope.transaction.payment_method.Cash',
+                            creditCardName,
+                            t
+                        ) ?? ''
+                    }
+                    size="small"
+                    variant="outlined"
+                    sx={{ height: 22, fontSize: "0.75rem" }}
+                />,
                 paymentDay]}
             form={<FixedExpenseForm
                 key={id}

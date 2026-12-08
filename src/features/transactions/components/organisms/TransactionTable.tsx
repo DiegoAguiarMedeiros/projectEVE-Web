@@ -1,3 +1,4 @@
+import { formatPaymentMethodLabel, isPaymentOverdue } from "src/utils/paymentMethod";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -123,6 +124,8 @@ function ExpandableTransactionRow({
                       paymentMethod,
                       creditCardId: row.creditCardId,
                       creditCardName,
+                      creditCardDueDay: row.creditCardDueDay,
+                      creditCardClosingDay: row.creditCardClosingDay,
                   },
               ];
 
@@ -130,9 +133,37 @@ function ExpandableTransactionRow({
     const entryCount = entries.length;
     const paidCount = entries.filter((e) => e.status === "transaction.status.completed").length;
     const isPartiallyPaid = entryCount > 1 && paidCount > 0 && paidCount < entryCount;
+    const uniqueEntryPaymentLabels = Array.from(
+        new Set(
+            entries
+                .map((entry) =>
+                    formatPaymentMethodLabel(
+                        entry.paymentMethod ?? paymentMethod,
+                        entry.creditCardName ?? (entry.paymentMethod ? undefined : creditCardName),
+                        t
+                    )
+                )
+                .filter((label): label is string => Boolean(label))
+        )
+    );
     const isOverdue =
-        status === "transaction.status.overdue" ||
-        (status === "transaction.status.pending" && !!date && dayjs(date).isBefore(dayjs(), "day"));
+        row.entries && row.entries.length > 0
+            ? entries.some((e) =>
+                  isPaymentOverdue(
+                      e.status ?? status,
+                      e.date,
+                      e.paymentMethod ?? paymentMethod,
+                      e.creditCardDueDay ?? row.creditCardDueDay,
+                      e.creditCardClosingDay ?? row.creditCardClosingDay
+                  )
+              )
+            : isPaymentOverdue(
+                  status,
+                  date,
+                  paymentMethod,
+                  row.creditCardDueDay,
+                  row.creditCardClosingDay
+              );
 
     const handleOpenQuickAdd = (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -219,9 +250,21 @@ function ExpandableTransactionRow({
                 </TableCell>
 
                 <TableCell>
-                    {supportsEntries && entryCount > 1
-                        ? "—"
-                        : (creditCardName ?? (paymentMethod ? t(paymentMethod) : "—"))}
+                    {uniqueEntryPaymentLabels.length > 0 ? (
+                        <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                            {uniqueEntryPaymentLabels.map((label) => (
+                                <Chip
+                                    key={label}
+                                    label={label}
+                                    size="small"
+                                    variant="outlined"
+                                    sx={{ height: 22, fontSize: "0.75rem" }}
+                                />
+                            ))}
+                        </Stack>
+                    ) : (
+                        "—"
+                    )}
                 </TableCell>
 
                 <TableCell>{formatDate(date)}</TableCell>
@@ -326,18 +369,23 @@ function ExpandableTransactionRow({
                                 <TableBody>
                                     {entries.map((entry, idx) => {
                                         const rawEntryStatus = entry.status ?? status;
-                                        const isEntryOverdue =
-                                            rawEntryStatus === "transaction.status.overdue" ||
-                                            (rawEntryStatus === "transaction.status.pending" &&
-                                                !!entry.date &&
-                                                dayjs(entry.date).isBefore(dayjs(), "day"));
+                                        const entryPaymentMethod = entry.paymentMethod ?? paymentMethod;
+                                        const isEntryOverdue = isPaymentOverdue(
+                                            rawEntryStatus,
+                                            entry.date,
+                                            entryPaymentMethod,
+                                            entry.creditCardDueDay ?? row.creditCardDueDay,
+                                            entry.creditCardClosingDay ?? row.creditCardClosingDay
+                                        );
                                         const entryStatus = isEntryOverdue
                                             ? "transaction.status.overdue"
                                             : rawEntryStatus;
                                         const isCompleted = entryStatus === "transaction.status.completed";
-                                        const entryPaymentLabel =
-                                            entry.creditCardName ??
-                                            (entry.paymentMethod ? t(entry.paymentMethod) : null);
+                                        const entryPaymentLabel = formatPaymentMethodLabel(
+                                            entryPaymentMethod,
+                                            entry.creditCardName,
+                                            t
+                                        );
                                         return (
                                             <TableRow
                                                 key={entry.id ?? idx}
@@ -354,12 +402,18 @@ function ExpandableTransactionRow({
                                                     </Typography>
                                                 </TableCell>
                                                 <TableCell sx={{ width: 160 }}>
-                                                    <Typography
-                                                        variant="body2"
-                                                        color={entryPaymentLabel ? "text.secondary" : "text.disabled"}
-                                                    >
-                                                        {entryPaymentLabel ?? "—"}
-                                                    </Typography>
+                                                    {entryPaymentLabel ? (
+                                                        <Chip
+                                                            label={entryPaymentLabel}
+                                                            size="small"
+                                                            variant="outlined"
+                                                            sx={{ height: 22, fontSize: "0.75rem" }}
+                                                        />
+                                                    ) : (
+                                                        <Typography variant="body2" color="text.disabled">
+                                                            —
+                                                        </Typography>
+                                                    )}
                                                 </TableCell>
                                                 <TableCell sx={{ width: 140 }}>
                                                     <Typography variant="subtitle2" fontWeight={600}>

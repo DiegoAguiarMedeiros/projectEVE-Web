@@ -112,11 +112,40 @@ const MuiTableCell: Components<Theme>["MuiTableCell"] = {
   },
 };
 
+const MuiMenu: Components<Theme>["MuiMenu"] = {
+  styleOverrides: {
+    paper: ({ theme }) => ({
+      backgroundColor:
+        theme.palette.mode === "dark"
+          ? theme.palette.grey[800]
+          : "#FFFFFF",
+      border: `1px solid ${varAlpha(
+        theme.palette.grey["500Channel"],
+        theme.palette.mode === "dark" ? 0.28 : 0.18
+      )}`,
+      boxShadow: theme.customShadows.dropdown,
+      borderRadius: Number(theme.shape.borderRadius) * 1.25,
+      marginTop: theme.spacing(0.5),
+      transition,
+    }),
+    list: ({ theme }) => ({
+      padding: theme.spacing(0.75),
+    }),
+  },
+};
+
 const MuiMenuItem: Components<Theme>["MuiMenuItem"] = {
   styleOverrides: {
     root: ({ theme }) => ({
       ...theme.typography.body2,
+      borderRadius: Number(theme.shape.borderRadius) * 0.75,
       transition,
+      "&.Mui-selected": {
+        backgroundColor: varAlpha(theme.palette.primary.mainChannel, 0.16),
+        "&:hover": {
+          backgroundColor: varAlpha(theme.palette.primary.mainChannel, 0.24),
+        },
+      },
     }),
   },
 };
@@ -218,6 +247,7 @@ export const components: Components<Theme> = {
   MuiRadio,
   MuiButton,
   MuiBackdrop,
+  MuiMenu,
   MuiMenuItem,
   MuiCheckbox,
   MuiTableCell,

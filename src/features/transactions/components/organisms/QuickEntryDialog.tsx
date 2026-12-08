@@ -2,12 +2,6 @@ import { useEffect, useState } from "react";
 import {
   Box,
   Button,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  Select,
-  SelectChangeEvent,
-  Stack,
   TextField,
   Typography,
 } from "@mui/material";
@@ -18,13 +12,13 @@ import { useTranslation } from "react-i18next";
 
 import TransitionsModal from "src/shared/ui/organisms/transitionsModal/transitionsModal";
 import { CurrencyInput } from "src/shared/ui/molecules/CurrencyInput";
-import { PaymentMethod, TransactionEntry, allPaymentMethod } from "src/types/Transactions";
+import { PaymentMethodSelect } from "src/shared/ui/molecules/PaymentMethodSelect";
+import { PaymentMethod, TransactionEntry } from "src/types/Transactions";
 import {
   useAddTransactionEntry,
   useUpdateTransactionEntry,
 } from "src/features/transactions/api/useTransactionEntries";
 import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
-import { filterCardsByPaymentMethod } from "src/types/CreditCards";
 
 type QuickEntryDialogProps = {
   open: boolean;
@@ -51,7 +45,7 @@ export function QuickEntryDialog({
   const [date, setDate] = useState<Dayjs | null>(dayjs());
   const [note, setNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
-    "envelope.transaction.payment_method.DebitCard"
+    "envelope.transaction.payment_method.Pix"
   );
   const [creditCardId, setCreditCardId] = useState<string>("");
   const [errorAmount, setErrorAmount] = useState<string | null>(null);
@@ -62,7 +56,7 @@ export function QuickEntryDialog({
       setDate(entry?.date ? dayjs(entry.date) : dayjs());
       setNote(entry?.note ?? "");
       setPaymentMethod(
-        entry?.paymentMethod ?? "envelope.transaction.payment_method.DebitCard"
+        entry?.paymentMethod ?? "envelope.transaction.payment_method.Pix"
       );
       setCreditCardId(entry?.creditCardId ?? "");
       setErrorAmount(null);
@@ -71,13 +65,12 @@ export function QuickEntryDialog({
 
   const isPending = addMutation.isPending || updateMutation.isPending;
 
-  const handlePaymentMethodChange = (event: SelectChangeEvent<PaymentMethod>) => {
-    const value = event.target.value as PaymentMethod;
-    setPaymentMethod(value);
-    const matchingCards = filterCardsByPaymentMethod(creditCards, value);
-    if (!matchingCards.some((c) => c.id === creditCardId)) {
-      setCreditCardId("");
-    }
+  const handlePaymentMethodChange = (
+    nextMethod: PaymentMethod,
+    nextCardId: string
+  ) => {
+    setPaymentMethod(nextMethod);
+    setCreditCardId(nextCardId);
   };
 
   const handleSubmit = async () => {
@@ -178,62 +171,13 @@ export function QuickEntryDialog({
           />
         </LocalizationProvider>
 
-        <FormControl fullWidth>
-          <InputLabel id="entry-payment-method-label">
-            {t("envelope.transaction.payment_method_label")}
-          </InputLabel>
-          <Select
-            labelId="entry-payment-method-label"
-            id="entry-payment-method-select"
-            label={t("envelope.transaction.payment_method_label")}
-            value={paymentMethod}
-            onChange={handlePaymentMethodChange}
-          >
-            {allPaymentMethod.map((method) => {
-              if (method === "envelope.transaction.payment_method.Reallocation") {
-                return null;
-              }
-              if (
-                method === "envelope.transaction.payment_method.CreditCard" &&
-                filterCardsByPaymentMethod(creditCards, method).length === 0
-              ) {
-                return null;
-              }
-              return (
-                <MenuItem key={method} value={method}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <span>{t(method)}</span>
-                  </Stack>
-                </MenuItem>
-              );
-            })}
-          </Select>
-        </FormControl>
-
-        {(() => {
-          const filteredCards = filterCardsByPaymentMethod(creditCards, paymentMethod);
-          if (filteredCards.length === 0) return null;
-          return (
-            <FormControl fullWidth>
-              <InputLabel id="entry-credit-card-label">
-                {t(paymentMethod)}
-              </InputLabel>
-              <Select
-                labelId="entry-credit-card-label"
-                id="entry-credit-card-select"
-                label={t(paymentMethod)}
-                value={creditCardId}
-                onChange={(e) => setCreditCardId(e.target.value)}
-              >
-                {filteredCards.map((card) => (
-                  <MenuItem key={card.id} value={card.id}>
-                    {card.name} ({card.flag})
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          );
-        })()}
+        <PaymentMethodSelect
+          id="entry-payment-method"
+          paymentMethod={paymentMethod}
+          creditCardId={creditCardId}
+          creditCards={creditCards}
+          onChange={handlePaymentMethodChange}
+        />
 
         <TextField
           fullWidth

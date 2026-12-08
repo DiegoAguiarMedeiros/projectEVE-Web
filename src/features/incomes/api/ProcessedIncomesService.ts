@@ -9,6 +9,9 @@ export const process = (data: ProcessedIncomesPlayload) =>
 export const processAll = (data: { month: number; year: number }) =>
     api.post<void>("/processed-incomes/process-all", data);
 
+export const reprocessMonth = (data: { month: number; year: number }) =>
+    api.post<void>("/processed-incomes/reprocess", data);
+
 export const deleteProcessedIncome = (id: string) =>
     api.delete<void>(`/processed-incomes/${id}`);
 

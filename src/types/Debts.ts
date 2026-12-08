@@ -35,5 +35,7 @@ export interface Debts {
 
 export type DebtsStatus = "debt.status.pending" | "debt.status.paid" | "debt.status.overdue";
 
-export interface DebtsPost extends Omit<Debts, "id"> { }
+export interface DebtsPost extends Omit<Debts, "id" | "paymentDay"> {
+    paymentDay?: string;
+}
 

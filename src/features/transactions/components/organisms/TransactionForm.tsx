@@ -1,12 +1,7 @@
 import {
     Box,
     Button,
-    FormControl,
     IconButton,
-    InputLabel,
-    MenuItem,
-    Select,
-    SelectChangeEvent,
     Stack,
     TextField,
     Tooltip,
@@ -15,6 +10,7 @@ import {
 import { alpha } from "@mui/material/styles";
 import { Add, DeleteOutline } from "@mui/icons-material";
 import { CurrencyInput } from "src/shared/ui/molecules/CurrencyInput";
+import { PaymentMethodSelect } from "src/shared/ui/molecules/PaymentMethodSelect";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import TransitionsModal from "src/shared/ui/organisms/transitionsModal/transitionsModal";
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
@@ -26,7 +22,6 @@ import {
     Transactions,
     PaymentMethod,
     TransactionsStatus,
-    allPaymentMethod,
 } from "src/types/Transactions";
 import { Envelopes } from "src/types/Envelopes";
 
@@ -34,7 +29,6 @@ import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
 import { fCurrency } from "src/utils/format-number";
 import { useTranslation } from "react-i18next";
 import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
-import { filterCardsByPaymentMethod } from "src/types/CreditCards";
 
 type EntryDraft = {
     id?: string;
@@ -58,7 +52,7 @@ type TransactionFormProps = {
 
 const createEmptyEntry = (
     status: TransactionsStatus = "transaction.status.pending",
-    paymentMethod: PaymentMethod = "envelope.transaction.payment_method.DebitCard",
+    paymentMethod: PaymentMethod = "envelope.transaction.payment_method.Pix",
     creditCardId = ""
 ): EntryDraft => ({
     amount: "",
@@ -214,19 +208,16 @@ export function TransactionForm({
 
     const handleEntryPaymentMethodChange = (
         index: number,
-        event: SelectChangeEvent<PaymentMethod>
+        paymentMethod: PaymentMethod,
+        creditCardId: string
     ) => {
-        const value = event.target.value as PaymentMethod;
-        const matchingCards = filterCardsByPaymentMethod(creditCards, value);
         setEntries((prev) =>
             prev.map((item, i) =>
                 i === index
                     ? {
                           ...item,
-                          paymentMethod: value,
-                          creditCardId: matchingCards.some((c) => c.id === item.creditCardId)
-                              ? item.creditCardId
-                              : "",
+                          paymentMethod,
+                          creditCardId,
                       }
                     : item
             )
@@ -472,81 +463,21 @@ export function TransactionForm({
                                         />
                                     </Stack>
 
-                                    <Stack direction="row" spacing={1.5} sx={{ mt: 1.5 }}>
-                                        <FormControl
-                                            fullWidth
-                                            size={entries.length > 1 ? "small" : "medium"}
-                                        >
-                                            <InputLabel id={`entry-payment-method-label-${index}`}>
-                                                {t("envelope.transaction.payment_method_label")}
-                                            </InputLabel>
-                                            <Select
-                                                labelId={`entry-payment-method-label-${index}`}
-                                                label={t("envelope.transaction.payment_method_label")}
-                                                value={entry.paymentMethod}
-                                                onChange={(e) =>
-                                                    handleEntryPaymentMethodChange(index, e)
-                                                }
-                                            >
-                                                {allPaymentMethod.map((f, idx) => {
-                                                    if (
-                                                        f ===
-                                                        "envelope.transaction.payment_method.Reallocation"
-                                                    ) {
-                                                        return null;
-                                                    }
-                                                    if (
-                                                        f ===
-                                                            "envelope.transaction.payment_method.CreditCard" &&
-                                                        filterCardsByPaymentMethod(creditCards, f).length === 0
-                                                    ) {
-                                                        return null;
-                                                    }
-                                                    return (
-                                                        <MenuItem key={idx} value={f}>
-                                                            {t(f)}
-                                                        </MenuItem>
-                                                    );
-                                                })}
-                                            </Select>
-                                        </FormControl>
-
-                                        {(() => {
-                                            const entryCards = filterCardsByPaymentMethod(
-                                                creditCards,
-                                                entry.paymentMethod
-                                            );
-                                            if (entryCards.length === 0) return null;
-                                            return (
-                                                <FormControl
-                                                    fullWidth
-                                                    size={entries.length > 1 ? "small" : "medium"}
-                                                >
-                                                    <InputLabel id={`entry-credit-card-label-${index}`}>
-                                                        {t(entry.paymentMethod)}
-                                                    </InputLabel>
-                                                    <Select
-                                                        labelId={`entry-credit-card-label-${index}`}
-                                                        label={t(entry.paymentMethod)}
-                                                        value={entry.creditCardId}
-                                                        onChange={(e) =>
-                                                            handleEntryChange(
-                                                                index,
-                                                                "creditCardId",
-                                                                e.target.value
-                                                            )
-                                                        }
-                                                    >
-                                                        {entryCards.map((card) => (
-                                                            <MenuItem key={card.id} value={card.id}>
-                                                                {card.name} ({card.flag})
-                                                            </MenuItem>
-                                                        ))}
-                                                    </Select>
-                                                </FormControl>
-                                            );
-                                        })()}
-                                    </Stack>
+                                    <PaymentMethodSelect
+                                        id={`entry-payment-method-${index}`}
+                                        size={entries.length > 1 ? "small" : "medium"}
+                                        sx={{ mt: 1.5 }}
+                                        paymentMethod={entry.paymentMethod}
+                                        creditCardId={entry.creditCardId}
+                                        creditCards={creditCards}
+                                        onChange={(nextMethod, nextCardId) =>
+                                            handleEntryPaymentMethodChange(
+                                                index,
+                                                nextMethod,
+                                                nextCardId
+                                            )
+                                        }
+                                    />
 
                                     {entries.length > 1 && (
                                         <TextField

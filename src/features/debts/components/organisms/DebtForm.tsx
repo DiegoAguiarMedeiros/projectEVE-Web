@@ -112,6 +112,8 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
         setError(null);
     };
 
+    const isEditing = Boolean(data);
+
     const handleDebtTypeChange = (nextType: DebtType) => {
         setDebtType(nextType);
         setErrorCreditCard(null);
@@ -120,7 +122,7 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
         } else if (!creditCardId && creditCapableCards.length > 0) {
             const first = creditCapableCards[0];
             setCreditCardId(first.id);
-            if (first.dueDay) setPaymentDay(String(first.dueDay));
+            if (isEditing && first.dueDay) setPaymentDay(String(first.dueDay));
         }
     };
 
@@ -128,7 +130,7 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
         setCreditCardId(cardId);
         setErrorCreditCard(null);
         const card = creditCapableCards.find((c) => c.id === cardId);
-        if (card?.dueDay) {
+        if (isEditing && card?.dueDay) {
             setPaymentDay(String(card.dueDay));
             setErrorPaymentDay(null);
         }
@@ -153,7 +155,7 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
                     amount: debts.amount,
                     installmentsTotal: debts.installmentsTotal,
                     installmentsPaid: debts.installmentsPaid,
-                    paymentDay: debts.paymentDay,
+                    paymentDay: debts.paymentDay ?? data.paymentDay,
                     status: debts.status,
                     debtType: debts.debtType,
                     creditCardId: debts.creditCardId,
@@ -166,7 +168,6 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
                     amount: debts.amount,
                     installmentsTotal: debts.installmentsTotal,
                     installmentsPaid: debts.installmentsPaid,
-                    paymentDay: debts.paymentDay,
                     status: debts.status,
                     debtType: debts.debtType,
                     creditCardId: debts.creditCardId,
@@ -201,7 +202,7 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
             validateAmount(),
             validateInstallmentsTotal(),
             validateInstallmentsPaid(),
-            validatePaymentDay(),
+            isEditing ? validatePaymentDay() : true,
             isCreditCardValid,
         ].every(Boolean);
 
@@ -212,7 +213,7 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
                 amount,
                 installmentsTotal,
                 installmentsPaid,
-                paymentDay,
+                ...(isEditing ? { paymentDay } : {}),
                 status: "debt.status.pending",
                 debtType,
                 creditCardId: debtType === "CreditCard" ? creditCardId : null,
@@ -431,24 +432,26 @@ export function DebtForm({ buttonLabel, buttonIcon, data, envelopes, externalOpe
                     />
                 </Stack>
 
-                <TextField
-                    fullWidth
-                    type="number"
-                    name="paymentDay"
-                    label={t('settings.debt.payment_day')}
-                    value={paymentDay}
-                    onChange={(e) => setPaymentDay(e.target.value)}
-                    onBlur={validatePaymentDay}
-                    error={!!errorPaymentDay}
-                    helperText={errorPaymentDay ?? ""}
-                    slotProps={{
-                        input: {
-                            inputMode: "numeric",
-                            "aria-valuemin": 1,
-                            "aria-valuemax": 31,
-                        }
-                    }}
-                />
+                {isEditing && (
+                    <TextField
+                        fullWidth
+                        type="number"
+                        name="paymentDay"
+                        label={t('settings.debt.payment_day')}
+                        value={paymentDay}
+                        onChange={(e) => setPaymentDay(e.target.value)}
+                        onBlur={validatePaymentDay}
+                        error={!!errorPaymentDay}
+                        helperText={errorPaymentDay ?? ""}
+                        slotProps={{
+                            input: {
+                                inputMode: "numeric",
+                                "aria-valuemin": 1,
+                                "aria-valuemax": 31,
+                            }
+                        }}
+                    />
+                )}
             </Box >
         </TransitionsModal>
     );

@@ -1,4 +1,5 @@
 import type { CardProps } from "@mui/material/Card";
+import { isPaymentOverdue } from "src/utils/paymentMethod";
 import { useState } from "react";
 
 import Box from "@mui/material/Box";
@@ -137,7 +138,13 @@ export function UpcomingPendingTransactionsTable({ title, subheader, envelopes, 
             </TableHead>
             <TableBody>
               {transactions.data.map((row) => {
-                const isOverdue = row.status === "transaction.status.pending" && !!row.date && dayjs(row.date).isBefore(dayjs(), 'day');
+                const isOverdue = isPaymentOverdue(
+                  row.status,
+                  row.date,
+                  row.paymentMethod,
+                  row.creditCardDueDay,
+                  row.creditCardClosingDay
+                );
                 const displayStatus = isOverdue ? "transaction.status.overdue" : row.status;
 
                 return (

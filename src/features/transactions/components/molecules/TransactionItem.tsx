@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { formatPaymentMethodLabel } from "src/utils/paymentMethod";
 import {
     Card,
     CardContent,
@@ -98,9 +99,12 @@ export function TransactionItem({
                                 />
                             </Box>
                             {(transaction.creditCardName || paymentMethod) && (
-                                <Typography variant="caption" color="text.secondary">
-                                    {transaction.creditCardName ?? (paymentMethod ? t(paymentMethod) : "")}
-                                </Typography>
+                                <Chip
+                                    label={formatPaymentMethodLabel(paymentMethod, transaction.creditCardName, t) ?? ""}
+                                    size="small"
+                                    variant="outlined"
+                                    sx={{ height: 20, fontSize: "0.7rem" }}
+                                />
                             )}
                             <Typography variant="caption" color="text.secondary">
                                 &bull; {formatDate(date)}

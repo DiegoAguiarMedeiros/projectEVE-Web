@@ -1,3 +1,4 @@
+import { isPaymentOverdue } from "src/utils/paymentMethod";
 import { useState } from "react";
 import {
     Button,
@@ -53,7 +54,13 @@ export function UpcomingPendingTransactionItem({
     const { description, amount, date, status, isTranslatable, envelopeId } = transaction;
     const envelopeName = envelopes.find(e => e.id === envelopeId)?.name || "";
 
-    const isOverdue = status === "transaction.status.pending" && !!date && dayjs(date).isBefore(dayjs(), 'day');
+    const isOverdue = isPaymentOverdue(
+        status,
+        date,
+        transaction.paymentMethod,
+        transaction.creditCardDueDay,
+        transaction.creditCardClosingDay
+    );
     const displayStatus = isOverdue ? "transaction.status.overdue" : status;
     const chipColor = status === "transaction.status.completed" ? "success"
         : isOverdue ? "error"

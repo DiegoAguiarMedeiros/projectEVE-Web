@@ -1,3 +1,4 @@
+import { formatPaymentMethodLabel, isPaymentOverdue } from "src/utils/paymentMethod";
 import { useCallback, useState } from "react";
 import {
     Box,
@@ -94,15 +95,6 @@ function TransactionItem({
     const { description, amount, paymentMethod, status, type, isTranslatable, creditCardName } = transaction;
     const translatedDesc = getTranslatedDescription(description, isTranslatable);
     const isDebit = type === "Debit";
-    const isOverdue =
-        status === "transaction.status.overdue" ||
-        (status === "transaction.status.pending" &&
-            !!transaction.date &&
-            dayjs(transaction.date).isBefore(dayjs(), "day"));
-    const effectiveStatus = isOverdue ? "transaction.status.overdue" : status;
-    const chipColor = STATUS_CHIP_COLOR[effectiveStatus] ?? "default";
-    const isReallocation = paymentMethod === "envelope.transaction.payment_method.Reallocation";
-
     const entries: TransactionEntry[] =
         transaction.entries && transaction.entries.length > 0
             ? transaction.entries
@@ -114,12 +106,49 @@ function TransactionItem({
                       paymentMethod,
                       creditCardId: transaction.creditCardId,
                       creditCardName,
+                      creditCardDueDay: transaction.creditCardDueDay,
+                      creditCardClosingDay: transaction.creditCardClosingDay,
                   },
               ];
+
+    const isOverdue =
+        transaction.entries && transaction.entries.length > 0
+            ? entries.some((e) =>
+                  isPaymentOverdue(
+                      e.status ?? status,
+                      e.date,
+                      e.paymentMethod ?? paymentMethod,
+                      e.creditCardDueDay ?? transaction.creditCardDueDay,
+                      e.creditCardClosingDay ?? transaction.creditCardClosingDay
+                  )
+              )
+            : isPaymentOverdue(
+                  status,
+                  transaction.date,
+                  paymentMethod,
+                  transaction.creditCardDueDay,
+                  transaction.creditCardClosingDay
+              );
+    const effectiveStatus = isOverdue ? "transaction.status.overdue" : status;
+    const chipColor = STATUS_CHIP_COLOR[effectiveStatus] ?? "default";
+    const isReallocation = paymentMethod === "envelope.transaction.payment_method.Reallocation";
 
     const entryCount = entries.length;
     const paidCount = entries.filter((e) => e.status === "transaction.status.completed").length;
     const isPartiallyPaid = entryCount > 1 && paidCount > 0 && paidCount < entryCount;
+    const uniqueEntryPaymentLabels = Array.from(
+        new Set(
+            entries
+                .map((entry) =>
+                    formatPaymentMethodLabel(
+                        entry.paymentMethod ?? paymentMethod,
+                        entry.creditCardName ?? (entry.paymentMethod ? undefined : creditCardName),
+                        t
+                    )
+                )
+                .filter((label): label is string => Boolean(label))
+        )
+    );
 
     const handleToggle = (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -154,28 +183,47 @@ function TransactionItem({
                         title: translatedDesc,
                         subtitle: (
                             <>
-                                {(!supportsEntries || entryCount === 1) && (creditCardName || paymentMethod) && (
-                                    <Typography variant="caption" color="text.secondary">
-                                        {creditCardName ?? (paymentMethod ? t(paymentMethod) : "")}
-                                    </Typography>
+                                {(!supportsEntries || entryCount === 1) && uniqueEntryPaymentLabels.length > 0 && (
+                                    <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap alignItems="center">
+                                        {uniqueEntryPaymentLabels.map((label) => (
+                                            <Chip
+                                                key={label}
+                                                label={label}
+                                                size="small"
+                                                variant="outlined"
+                                                sx={{ height: 18, fontSize: "0.65rem" }}
+                                            />
+                                        ))}
+                                    </Stack>
                                 )}
                                 {supportsEntries && entryCount > 1 && (
-                                    <Chip
-                                        label={
-                                            isPartiallyPaid
-                                                ? t("transaction.entries.paid_ratio", {
-                                                      paid: paidCount,
-                                                      total: entryCount,
-                                                  })
-                                                : t("transaction.entries.count", {
-                                                      count: entryCount,
-                                                  })
-                                        }
-                                        size="small"
-                                        variant="outlined"
-                                        color={isPartiallyPaid ? "info" : "default"}
-                                        sx={{ height: 18, fontSize: "0.65rem" }}
-                                    />
+                                    <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap alignItems="center">
+                                        <Chip
+                                            label={
+                                                isPartiallyPaid
+                                                    ? t("transaction.entries.paid_ratio", {
+                                                          paid: paidCount,
+                                                          total: entryCount,
+                                                      })
+                                                    : t("transaction.entries.count", {
+                                                          count: entryCount,
+                                                      })
+                                            }
+                                            size="small"
+                                            variant="outlined"
+                                            color={isPartiallyPaid ? "info" : "default"}
+                                            sx={{ height: 18, fontSize: "0.65rem" }}
+                                        />
+                                        {uniqueEntryPaymentLabels.map((label) => (
+                                            <Chip
+                                                key={label}
+                                                label={label}
+                                                size="small"
+                                                variant="outlined"
+                                                sx={{ height: 18, fontSize: "0.65rem" }}
+                                            />
+                                        ))}
+                                    </Stack>
                                 )}
                                 <Chip
                                     label={
@@ -254,18 +302,23 @@ function TransactionItem({
                     <Stack spacing={0.75}>
                         {entries.map((entry, idx) => {
                             const rawEntryStatus = entry.status ?? status;
-                            const isEntryOverdue =
-                                rawEntryStatus === "transaction.status.overdue" ||
-                                (rawEntryStatus === "transaction.status.pending" &&
-                                    !!entry.date &&
-                                    dayjs(entry.date).isBefore(dayjs(), "day"));
+                            const entryPaymentMethod = entry.paymentMethod ?? paymentMethod;
+                            const isEntryOverdue = isPaymentOverdue(
+                                rawEntryStatus,
+                                entry.date,
+                                entryPaymentMethod,
+                                entry.creditCardDueDay ?? transaction.creditCardDueDay,
+                                entry.creditCardClosingDay ?? transaction.creditCardClosingDay
+                            );
                             const entryStatus = isEntryOverdue
                                 ? "transaction.status.overdue"
                                 : rawEntryStatus;
                             const isCompleted = entryStatus === "transaction.status.completed";
-                            const entryPaymentLabel =
-                                entry.creditCardName ??
-                                (entry.paymentMethod ? t(entry.paymentMethod) : null);
+                            const entryPaymentLabel = formatPaymentMethodLabel(
+                                entryPaymentMethod,
+                                entry.creditCardName,
+                                t
+                            );
                             return (
                                 <Stack
                                     key={entry.id ?? idx}
@@ -281,10 +334,19 @@ function TransactionItem({
                                     }}
                                 >
                                     <Box sx={{ minWidth: 0, flex: 1 }}>
-                                        <Typography variant="caption" fontWeight={600} display="block">
-                                            {formatDate(entry.date)}
-                                            {entryPaymentLabel ? ` • ${entryPaymentLabel}` : ""}
-                                        </Typography>
+                                        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                                            <Typography variant="caption" fontWeight={600}>
+                                                {formatDate(entry.date)}
+                                            </Typography>
+                                            {entryPaymentLabel && (
+                                                <Chip
+                                                    label={entryPaymentLabel}
+                                                    size="small"
+                                                    variant="outlined"
+                                                    sx={{ height: 18, fontSize: "0.65rem" }}
+                                                />
+                                            )}
+                                        </Stack>
                                         {entry.note && (
                                             <Typography variant="caption" color="text.secondary" noWrap display="block">
                                                 {entry.note}

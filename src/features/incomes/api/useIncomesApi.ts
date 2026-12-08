@@ -16,3 +16,4 @@ export * from "./useDeleteProcessedIncomes";
 export * from "./useDeleteAllProcessedIncomes";
 export * from "./useDeleteProcessedIncomesByMonth";
 export * from "./useProcessAllIncomes";
+export * from "./useReprocessMonth";

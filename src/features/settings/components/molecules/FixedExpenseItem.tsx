@@ -1,3 +1,4 @@
+import { formatPaymentMethodLabel } from "src/utils/paymentMethod";
 import { useState } from "react";
 import { ArrowUpward, Delete, Edit } from "@mui/icons-material";
 import { Chip, Typography } from "@mui/material";
@@ -21,7 +22,12 @@ export function FixedExpenseItem({ fixedExpense, envelopes, onDelete, hideDivide
     const [editOpen, setEditOpen] = useState(false);
 
     const envelopeName = envelopes.find(e => e.id === envelopeId)?.name || "";
-    const paymentLabel = creditCardName ?? t(paymentMethod ?? "envelope.transaction.payment_method.Cash");
+    const paymentLabel =
+        formatPaymentMethodLabel(
+            paymentMethod ?? "envelope.transaction.payment_method.Cash",
+            creditCardName,
+            t
+        ) ?? "";
 
     return (
         <>
@@ -42,8 +48,14 @@ export function FixedExpenseItem({ fixedExpense, envelopes, onDelete, hideDivide
                                 variant="outlined"
                                 sx={{ height: 18, fontSize: "0.65rem" }}
                             />
+                            <Chip
+                                label={paymentLabel}
+                                size="small"
+                                variant="outlined"
+                                sx={{ height: 18, fontSize: "0.65rem" }}
+                            />
                             <Typography variant="caption" color="text.secondary">
-                                {paymentLabel} • {t('settings.fixed_expense.table.headers.payment_day')}: {paymentDay}
+                                {t('settings.fixed_expense.table.headers.payment_day')}: {paymentDay}
                             </Typography>
                         </>
                     ),

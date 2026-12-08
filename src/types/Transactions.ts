@@ -51,12 +51,16 @@ export interface TransactionEntry {
     paymentMethod?: PaymentMethod;
     creditCardId?: string;
     creditCardName?: string;
+    creditCardDueDay?: number | null;
+    creditCardClosingDay?: number | null;
 }
 
 export interface Transactions {
     id: string;
     creditCardId?: string;
     creditCardName?: string;
+    creditCardDueDay?: number | null;
+    creditCardClosingDay?: number | null;
     envelopeId: string;
     description: string;
     amount: string;

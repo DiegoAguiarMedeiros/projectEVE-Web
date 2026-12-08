@@ -1,15 +1,15 @@
-import { Box, Button, FormControl, IconButton, InputLabel, MenuItem, Select, SelectChangeEvent, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, FormControl, InputLabel, MenuItem, Select, SelectChangeEvent, TextField, Typography } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
 import TransitionsModal from "src/shared/ui/organisms/transitionsModal/transitionsModal";
 import { Envelopes } from "src/types/Envelopes";
 import { FixedExpenses, FixedExpensesPost } from "src/types/FixedExpenses";
-import { allPaymentMethod, PaymentMethod } from "src/types/Transactions";
+import { PaymentMethod } from "src/types/Transactions";
 import { useCreateFixedExpenses } from "src/features/settings/api/useCreateFixedExpenses";
 import { useUpdateFixedExpenses } from "src/features/settings/api/useUpdateFixedExpenses";
 import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
-import { filterCardsByPaymentMethod } from "src/types/CreditCards";
 import { useTranslation } from "react-i18next";
 import { CurrencyInput } from "src/shared/ui/molecules/CurrencyInput";
+import { PaymentMethodSelect } from "src/shared/ui/molecules/PaymentMethodSelect";
 
 
 type FixedExpenseFormProps = {
@@ -184,15 +184,9 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
         setEnvelope(event.target.value);
     };
 
-    const handlePaymentMethodChange = (event: SelectChangeEvent<PaymentMethod>) => {
-        const value = event.target.value as PaymentMethod;
-        setPaymentMethod(value);
-        const matchingCards = filterCardsByPaymentMethod(creditCards, value);
-        if (matchingCards.length === 0) {
-            setCreditCardId("");
-        } else if (!matchingCards.some((c) => c.id === creditCardId)) {
-            setCreditCardId(matchingCards[0].id);
-        }
+    const handlePaymentMethodChange = (nextMethod: PaymentMethod, nextCardId: string) => {
+        setPaymentMethod(nextMethod);
+        setCreditCardId(nextCardId);
     };
 
 
@@ -294,61 +288,14 @@ export function FixedExpenseForm({ buttonLabel, buttonIcon, data, envelopes, ext
                     }}
                 />
 
-                <FormControl fullWidth sx={{ mb: 3 }}>
-                    <InputLabel id="fixed-expense-payment-method-label">{t('envelope.transaction.payment_method_label')}</InputLabel>
-                    <Select
-                        labelId="fixed-expense-payment-method-label"
-                        id="fixed-expense-payment-method-select"
-                        label={t('envelope.transaction.payment_method_label')}
-                        sx={{ width: "100%" }}
-                        name="paymentMethod"
-                        value={paymentMethod}
-                        onChange={handlePaymentMethodChange}
-                    >
-                        {allPaymentMethod.map((method, index) => {
-                            if (method === "envelope.transaction.payment_method.Reallocation") {
-                                return null;
-                            }
-                            if (
-                                method === "envelope.transaction.payment_method.CreditCard" &&
-                                filterCardsByPaymentMethod(creditCards, method).length === 0
-                            ) {
-                                return null;
-                            }
-                            return (
-                                <MenuItem key={index} value={method}>
-                                    <Stack direction="row" spacing={1} alignItems="center">
-                                        <span>{t(method)}</span>
-                                    </Stack>
-                                </MenuItem>
-                            );
-                        })}
-                    </Select>
-                </FormControl>
-
-                {(() => {
-                    const filteredCards = filterCardsByPaymentMethod(creditCards, paymentMethod);
-                    if (filteredCards.length === 0) return null;
-                    return (
-                        <FormControl fullWidth sx={{ mb: 3 }}>
-                            <InputLabel id="fixed-expense-credit-card-label">{t(paymentMethod)}</InputLabel>
-                            <Select
-                                labelId="fixed-expense-credit-card-label"
-                                id="fixed-expense-credit-card-select"
-                                label={t(paymentMethod)}
-                                sx={{ width: "100%" }}
-                                value={creditCardId}
-                                onChange={(e) => setCreditCardId(e.target.value)}
-                            >
-                                {filteredCards.map((card) => (
-                                    <MenuItem key={card.id} value={card.id}>
-                                        {card.name} ({card.flag})
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
-                    );
-                })()}
+                <PaymentMethodSelect
+                    id="fixed-expense-payment-method"
+                    sx={{ mb: 3 }}
+                    paymentMethod={paymentMethod}
+                    creditCardId={creditCardId}
+                    creditCards={creditCards}
+                    onChange={handlePaymentMethodChange}
+                />
 
             </Box >
         </TransitionsModal>

@@ -21,7 +21,7 @@ import { useTranslation } from "react-i18next";
 import { TransactionEntry, Transactions, TransactionsStatus } from "src/types/Transactions";
 import { useCurrency } from "src/hooks/useCurrency";
 import { useDateFormat } from "src/hooks/useDateFormat";
-import dayjs from "dayjs";
+import { formatPaymentMethodLabel, isPaymentOverdue } from "src/utils/paymentMethod";
 import { Scrollbar } from "src/shared/ui/atoms/scrollbar";
 import { QuickEntryDialog } from "src/features/transactions/components/organisms/QuickEntryDialog";
 import {
@@ -70,6 +70,8 @@ export function TransactionEntriesModal({
                       paymentMethod: transaction.paymentMethod,
                       creditCardId: transaction.creditCardId,
                       creditCardName: transaction.creditCardName,
+                      creditCardDueDay: transaction.creditCardDueDay,
+                      creditCardClosingDay: transaction.creditCardClosingDay,
                   },
               ];
 
@@ -255,21 +257,25 @@ export function TransactionEntriesModal({
                                 <TableBody>
                                     {entries.map((entry, idx) => {
                                         const rawEntryStatus = entry.status ?? transaction.status;
-                                        const isEntryOverdue =
-                                            rawEntryStatus === "transaction.status.overdue" ||
-                                            (rawEntryStatus === "transaction.status.pending" &&
-                                                !!entry.date &&
-                                                dayjs(entry.date).isBefore(dayjs(), "day"));
+                                        const entryPaymentMethod =
+                                            entry.paymentMethod ?? transaction.paymentMethod;
+                                        const isEntryOverdue = isPaymentOverdue(
+                                            rawEntryStatus,
+                                            entry.date,
+                                            entryPaymentMethod,
+                                            entry.creditCardDueDay ?? transaction.creditCardDueDay,
+                                            entry.creditCardClosingDay ?? transaction.creditCardClosingDay
+                                        );
                                         const entryStatus = isEntryOverdue
                                             ? "transaction.status.overdue"
                                             : rawEntryStatus;
                                         const isCompleted =
                                             entryStatus === "transaction.status.completed";
-                                        const entryPaymentLabel =
-                                            entry.creditCardName ??
-                                            (entry.paymentMethod
-                                                ? t(entry.paymentMethod)
-                                                : null);
+                                        const entryPaymentLabel = formatPaymentMethodLabel(
+                                            entryPaymentMethod,
+                                            entry.creditCardName,
+                                            t
+                                        );
                                         return (
                                             <TableRow key={entry.id ?? idx} hover>
                                                 <TableCell>#{idx + 1}</TableCell>
@@ -287,16 +293,18 @@ export function TransactionEntriesModal({
                                                     </Typography>
                                                 </TableCell>
                                                 <TableCell>
-                                                    <Typography
-                                                        variant="body2"
-                                                        color={
-                                                            entryPaymentLabel
-                                                                ? "text.primary"
-                                                                : "text.disabled"
-                                                        }
-                                                    >
-                                                        {entryPaymentLabel ?? "—"}
-                                                    </Typography>
+                                                    {entryPaymentLabel ? (
+                                                        <Chip
+                                                            label={entryPaymentLabel}
+                                                            size="small"
+                                                            variant="outlined"
+                                                            sx={{ height: 22, fontSize: "0.75rem" }}
+                                                        />
+                                                    ) : (
+                                                        <Typography variant="body2" color="text.disabled">
+                                                            —
+                                                        </Typography>
+                                                    )}
                                                 </TableCell>
                                                 <TableCell>
                                                     {symbol} {format(Number(entry.amount))}

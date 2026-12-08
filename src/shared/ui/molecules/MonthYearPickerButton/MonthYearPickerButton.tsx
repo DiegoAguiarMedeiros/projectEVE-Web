@@ -22,6 +22,7 @@ import { ArrowBack, ArrowForward } from "@mui/icons-material";
 import { Month, ProcessedIncomesMonthResponse } from "src/types/ProcessedIncomes";
 import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
 import { useDeleteProcessedIncomesByMonth } from "src/features/incomes/api/useDeleteProcessedIncomesByMonth";
+import { useReprocessMonth } from "src/features/incomes/api/useReprocessMonth";
 
 import { useTranslation } from "react-i18next";
 
@@ -45,7 +46,9 @@ export const MonthYearPickerButton: React.FC<MonthYearPickerButtonProps> = ({ da
     const [selectedYear, setSelectedYear] = useState(year);
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [reprocessConfirmOpen, setReprocessConfirmOpen] = useState(false);
     const deleteByMonthMutation = useDeleteProcessedIncomesByMonth();
+    const reprocessMonthMutation = useReprocessMonth();
 
     const currentYear = new Date().getFullYear();
     const yearRangeStart = processedYears.length > 0 ? processedYears[0] : year;
@@ -186,6 +189,8 @@ export const MonthYearPickerButton: React.FC<MonthYearPickerButtonProps> = ({ da
                                             alignItems: 'center',
                                             borderRadius: 0.75,
                                             opacity: processed ? 1 : 0.55,
+                                            height: 36,
+                                            minHeight: 36,
                                         }}
                                     >
                                         <Typography
@@ -207,20 +212,67 @@ export const MonthYearPickerButton: React.FC<MonthYearPickerButtonProps> = ({ da
                     </Box>
 
                     <Divider />
-                    <Box p={2}>
+                    <Box p={2} display="flex" gap={1} alignItems="center">
                         <Button
-                            fullWidth
+                            variant="outlined"
+                            color="primary"
+                            size="small"
+                            disabled={!isSelectedMonthProcessed || reprocessMonthMutation.isPending}
+                            onClick={() => setReprocessConfirmOpen(true)}
+                            sx={{
+                                flex: "7 1 0%",
+                                height: 36,
+                                minHeight: 36,
+                                whiteSpace: "nowrap",
+                            }}
+                        >
+                            {t('overview.reprocess_month.button')}
+                        </Button>
+                        <Button
                             variant="outlined"
                             color="error"
                             size="small"
-                            disabled={!isSelectedMonthProcessed}
+                            disabled={!isSelectedMonthProcessed || deleteByMonthMutation.isPending}
                             onClick={() => setConfirmOpen(true)}
+                            sx={{
+                                flex: "3 1 0%",
+                                height: 36,
+                                minHeight: 36,
+                                whiteSpace: "nowrap",
+                            }}
                         >
-                            {t('overview.delete_month.button')} {months[selectedMonth - 1]}/{selectedYear}
+                            {t('overview.delete_month.short_button')}
                         </Button>
                     </Box>
                 </Box>
             </Menu>
+
+            <Dialog open={reprocessConfirmOpen} onClose={() => setReprocessConfirmOpen(false)}>
+                <DialogTitle>{t('overview.reprocess_month.confirm_title')}</DialogTitle>
+                <DialogContent>
+                    <DialogContentText>
+                        {t('overview.reprocess_month.confirm_message', { month: selectedMonth, year: selectedYear })}
+                    </DialogContentText>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setReprocessConfirmOpen(false)}>
+                        {t('overview.reprocess_month.cancel')}
+                    </Button>
+                    <Button
+                        color="primary"
+                        variant="contained"
+                        disabled={reprocessMonthMutation.isPending}
+                        onClick={() => {
+                            reprocessMonthMutation.mutate(
+                                { year: selectedYear, month: selectedMonth },
+                                { onSuccess: () => { setReprocessConfirmOpen(false); handleClose(); } }
+                            );
+                        }}
+                    >
+                        {t('overview.reprocess_month.confirm')}
+                    </Button>
+                </DialogActions>
+            </Dialog>
 
             <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
                 <DialogTitle>{t('overview.delete_month.confirm_title')}</DialogTitle>
