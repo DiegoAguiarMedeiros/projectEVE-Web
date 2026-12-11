@@ -19,8 +19,15 @@ type IncomeItemProps = {
 export function IncomeItem({ income, envelopes, onDelete, hideDivider }: IncomeItemProps) {
     const { t } = useTranslation();
     const { formatDate } = useDateFormat();
-    const { id, description, totalIncomeProcessed, day, month, year, isSplitted } = income;
+    const { id, description, totalIncomeProcessed, day, month, year, isSplitted, envelopeId } = income;
     const [editOpen, setEditOpen] = useState(false);
+
+    const targetEnvelope = envelopes.find((e) => e.id === envelopeId);
+    const envelopeLabel = isSplitted
+        ? t('income.table.all')
+        : targetEnvelope?.name
+            ? t(targetEnvelope.name)
+            : t('income.table.one');
 
     return (
         <>
@@ -38,7 +45,7 @@ export function IncomeItem({ income, envelopes, onDelete, hideDivider }: IncomeI
                                 {formatDate(`${year}-${month}-${day}`)}
                             </Typography>
                             <Chip
-                                label={isSplitted ? t('income.table.all') : t('income.table.one')}
+                                label={envelopeLabel}
                                 size="small"
                                 color="info"
                                 variant="outlined"
