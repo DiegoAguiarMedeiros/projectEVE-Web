@@ -185,9 +185,15 @@ function ExpandableTransactionRow({
                 tabIndex={-1}
                 role="checkbox"
                 selected={selected}
-                onClick={!readOnly ? () => setEditTxOpen(true) : undefined}
+                onClick={() => {
+                    if (supportsEntries && entryCount > 1) {
+                        onOpenEntriesModal(row);
+                    } else if (!readOnly) {
+                        setEditTxOpen(true);
+                    }
+                }}
                 sx={{
-                    cursor: readOnly ? "default" : "pointer",
+                    cursor: (supportsEntries && entryCount > 1) || !readOnly ? "pointer" : "default",
                     "& > *": { borderBottom: supportsEntries && expanded ? "unset" : undefined },
                 }}
             >
@@ -769,6 +775,7 @@ export function TransactionTable({
                     }
                     open={!!selectedModalTx}
                     onClose={() => setSelectedModalTxId(null)}
+                    readOnly={readOnly}
                 />
             )}
         </Card>

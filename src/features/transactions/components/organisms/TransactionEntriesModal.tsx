@@ -16,7 +16,7 @@ import {
     Tooltip,
     Typography,
 } from "@mui/material";
-import { Add, Close, DeleteOutline, EditOutlined } from "@mui/icons-material";
+import { Add, Close, DeleteOutline } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
 import { TransactionEntry, Transactions, TransactionsStatus } from "src/types/Transactions";
 import { useCurrency } from "src/hooks/useCurrency";
@@ -35,6 +35,7 @@ type TransactionEntriesModalProps = {
     translatedDescription: string;
     open: boolean;
     onClose: () => void;
+    readOnly?: boolean;
 };
 
 export function TransactionEntriesModal({
@@ -42,6 +43,7 @@ export function TransactionEntriesModal({
     translatedDescription,
     open,
     onClose,
+    readOnly = false,
 }: TransactionEntriesModalProps) {
     const { t } = useTranslation();
     const { symbol, format } = useCurrency();
@@ -84,7 +86,7 @@ export function TransactionEntriesModal({
     const remainingValue = Math.max(0, totalValue - paidValue);
 
     const handleToggleEntryStatus = (entry: TransactionEntry) => {
-        if (isReallocation) return;
+        if (isReallocation || readOnly) return;
         const entryStatus = entry.status ?? transaction.status;
         const nextStatus: TransactionsStatus =
             entryStatus === "transaction.status.completed"
@@ -153,7 +155,7 @@ export function TransactionEntriesModal({
                     </Box>
 
                     <Stack direction="row" spacing={1.5} alignItems="center">
-                        {!isReallocation && (
+                        {!readOnly && !isReallocation && (
                             <Button
                                 size="small"
                                 variant="contained"
@@ -277,7 +279,24 @@ export function TransactionEntriesModal({
                                             t
                                         );
                                         return (
-                                            <TableRow key={entry.id ?? idx} hover>
+                                            <TableRow
+                                                key={entry.id ?? idx}
+                                                hover
+                                                onClick={
+                                                    !readOnly && entry.id && !isReallocation
+                                                        ? () => {
+                                                              setEditingEntry(entry);
+                                                              setQuickEntryOpen(true);
+                                                          }
+                                                        : undefined
+                                                }
+                                                sx={{
+                                                    cursor:
+                                                        !readOnly && entry.id && !isReallocation
+                                                            ? "pointer"
+                                                            : "default",
+                                                }}
+                                            >
                                                 <TableCell>#{idx + 1}</TableCell>
                                                 <TableCell>{formatDate(entry.date)}</TableCell>
                                                 <TableCell>
@@ -309,7 +328,7 @@ export function TransactionEntriesModal({
                                                 <TableCell>
                                                     {symbol} {format(Number(entry.amount))}
                                                 </TableCell>
-                                                <TableCell>
+                                                <TableCell onClick={(e) => e.stopPropagation()}>
                                                     <Chip
                                                         label={t(entryStatus)}
                                                         color={isCompleted ? "success" : isEntryOverdue ? "error" : "warning"}
@@ -317,43 +336,27 @@ export function TransactionEntriesModal({
                                                         variant="filled"
                                                         onClick={() => handleToggleEntryStatus(entry)}
                                                         sx={{
-                                                            cursor: isReallocation
-                                                                ? "default"
-                                                                : "pointer",
+                                                            cursor:
+                                                                readOnly || isReallocation
+                                                                    ? "default"
+                                                                    : "pointer",
                                                             color: "white",
                                                         }}
                                                     />
                                                 </TableCell>
-                                                <TableCell align="right">
-                                                    {entry.id && !isReallocation && (
-                                                        <Stack
-                                                            direction="row"
-                                                            spacing={0.5}
-                                                            justifyContent="flex-end"
-                                                        >
-                                                            <Tooltip title={t("common.edit")}>
-                                                                <IconButton
-                                                                    size="small"
-                                                                    onClick={() => {
-                                                                        setEditingEntry(entry);
-                                                                        setQuickEntryOpen(true);
-                                                                    }}
-                                                                >
-                                                                    <EditOutlined fontSize="small" />
-                                                                </IconButton>
-                                                            </Tooltip>
-                                                            <Tooltip title={t("common.delete")}>
-                                                                <IconButton
-                                                                    size="small"
-                                                                    color="error"
-                                                                    onClick={() =>
-                                                                        handleDeleteEntry(entry.id!)
-                                                                    }
-                                                                >
-                                                                    <DeleteOutline fontSize="small" />
-                                                                </IconButton>
-                                                            </Tooltip>
-                                                        </Stack>
+                                                <TableCell align="right" onClick={(e) => e.stopPropagation()}>
+                                                    {!readOnly && entry.id && !isReallocation && (
+                                                        <Tooltip title={t("common.delete")}>
+                                                            <IconButton
+                                                                size="small"
+                                                                color="error"
+                                                                onClick={() =>
+                                                                    handleDeleteEntry(entry.id!)
+                                                                }
+                                                            >
+                                                                <DeleteOutline fontSize="small" />
+                                                            </IconButton>
+                                                        </Tooltip>
                                                     )}
                                                 </TableCell>
                                             </TableRow>
