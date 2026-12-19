@@ -141,6 +141,31 @@ export function NotificationsPopover({ sx, ...other }: NotificationsPopoverProps
           icon: <AccountBalanceWallet sx={{ color: "success.main" }} fontSize="small" />,
         };
       }
+      case "bill_split_received": {
+        const [ownerName = "", desc = "", rawAmount = "0", envName = ""] = parts;
+        return {
+          title: t("notifications_panel.types.bill_split_received_title"),
+          body: t("notifications_panel.types.bill_split_received_body", {
+            user: ownerName,
+            description: desc,
+            amount: fCurrency(Number(rawAmount)),
+            envelope: envName ? t(envName) : "",
+          }),
+          icon: <Groups sx={{ color: "info.main" }} fontSize="small" />,
+        };
+      }
+      case "bill_split_paid": {
+        const [participantName = "", desc = "", rawAmount = "0"] = parts;
+        return {
+          title: t("notifications_panel.types.bill_split_paid_title"),
+          body: t("notifications_panel.types.bill_split_paid_body", {
+            user: participantName,
+            description: desc,
+            amount: fCurrency(Number(rawAmount)),
+          }),
+          icon: <CheckCircleOutline sx={{ color: "success.main" }} fontSize="small" />,
+        };
+      }
       default:
         return {
           title: t(notif.title),
@@ -162,6 +187,15 @@ export function NotificationsPopover({ sx, ...other }: NotificationsPopoverProps
         setYear(Number(notif.metadata.year));
       }
       navigate(paths.incomes);
+      return;
+    }
+
+    if (notif.type === "bill_split_received" || notif.type === "bill_split_paid") {
+      if (notif.metadata?.month && notif.metadata?.year) {
+        setMonth(Number(notif.metadata.month) as any);
+        setYear(Number(notif.metadata.year));
+      }
+      navigate(paths.envelopes);
       return;
     }
 

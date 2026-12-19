@@ -1,9 +1,22 @@
 import {
+    Alert,
     Box,
     Button,
+    Checkbox,
+    Divider,
+    FormControl,
+    FormControlLabel,
+    FormHelperText,
     IconButton,
+    InputAdornment,
+    InputLabel,
+    MenuItem,
+    Select,
     Stack,
+    Switch,
     TextField,
+    ToggleButton,
+    ToggleButtonGroup,
     Tooltip,
     Typography,
 } from "@mui/material";
@@ -22,6 +35,7 @@ import {
     Transactions,
     PaymentMethod,
     TransactionsStatus,
+    TransactionSplitInput,
 } from "src/types/Transactions";
 import { Envelopes } from "src/types/Envelopes";
 
@@ -29,6 +43,8 @@ import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
 import { fCurrency } from "src/utils/format-number";
 import { useTranslation } from "react-i18next";
 import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
+import { useMyGroups, useTransferGroupFunds } from "src/features/groups/api/useGroups";
+import { useUser } from "src/features/profile/api/useUser";
 
 type EntryDraft = {
     id?: string;
@@ -117,6 +133,44 @@ export function TransactionForm({
 
     const { data: creditCardsData } = useAllCreditCards();
     const creditCards = creditCardsData?.data ?? [];
+    const { data: groups = [] } = useMyGroups();
+    const { data: currentUser } = useUser();
+
+    const memberOptions = useMemo(() => {
+        const list: Array<{
+            key: string;
+            groupId: string;
+            groupName: string;
+            userId: string;
+            name: string;
+            email: string;
+        }> = [];
+        for (const group of groups) {
+            for (const member of group.members ?? []) {
+                if (member.status === "accepted" && member.userId !== currentUser?.id) {
+                    list.push({
+                        key: `${group.id}::${member.userId}`,
+                        groupId: group.id,
+                        groupName: group.name,
+                        userId: member.userId,
+                        name: member.name,
+                        email: member.email,
+                    });
+                }
+            }
+        }
+        return list;
+    }, [groups, currentUser?.id]);
+
+    const [isGroupTransfer, setIsGroupTransfer] = useState(false);
+    const [selectedMemberKey, setSelectedMemberKey] = useState("");
+    const [errorMember, setErrorMember] = useState<string | null>(null);
+
+    const [splitEnabled, setSplitEnabled] = useState(false);
+    const [splitMode, setSplitMode] = useState<"equal" | "percentage" | "fixed">("equal");
+    const [selectedSplitKeys, setSelectedSplitKeys] = useState<string[]>([]);
+    const [splitValues, setSplitValues] = useState<Record<string, string>>({});
+    const [errorSplit, setErrorSplit] = useState<string | null>(null);
 
     const [errorDescription, setErrorDescription] = useState<string | null>(null);
     const [errorEntries, setErrorEntries] = useState<string | null>(null);
@@ -125,10 +179,21 @@ export function TransactionForm({
 
     const createMutation = useCreateTransactions();
     const updateMutation = useUpdateTransactions();
+    const transferGroupFundsMutation = useTransferGroupFunds();
+
+    const canTransferToMember = !data && memberOptions.length > 0 && entries.length === 1;
 
     const clearTransactionForm = useCallback(() => {
         setDescription("");
         setEntries([createEmptyEntry()]);
+        setIsGroupTransfer(false);
+        setSelectedMemberKey("");
+        setErrorMember(null);
+        setSplitEnabled(false);
+        setSplitMode("equal");
+        setSelectedSplitKeys([]);
+        setSplitValues({});
+        setErrorSplit(null);
         setError(null);
         setErrorDescription(null);
         setErrorEntries(null);
@@ -148,6 +213,14 @@ export function TransactionForm({
         if (open) {
             setDescription(data ? data.description : "");
             setEntries(buildInitialEntries(data));
+            setIsGroupTransfer(false);
+            setSelectedMemberKey("");
+            setErrorMember(null);
+            setSplitEnabled(false);
+            setSplitMode("equal");
+            setSelectedSplitKeys([]);
+            setSplitValues({});
+            setErrorSplit(null);
             setError(null);
             setErrorDescription(null);
             setErrorEntries(null);
@@ -211,6 +284,10 @@ export function TransactionForm({
         paymentMethod: PaymentMethod,
         creditCardId: string
     ) => {
+        if (isGroupTransfer) {
+            setIsGroupTransfer(false);
+            setErrorMember(null);
+        }
         setEntries((prev) =>
             prev.map((item, i) =>
                 i === index
@@ -224,10 +301,170 @@ export function TransactionForm({
         );
     };
 
+    const computedSplits = useMemo(() => {
+        if (!splitEnabled || selectedSplitKeys.length === 0 || totalAmount <= 0) {
+            return [] as Array<{
+                key: string;
+                groupId: string;
+                participantUserId: string;
+                name: string;
+                amount: number;
+                percentage: number;
+            }>;
+        }
+        const totalParticipants = selectedSplitKeys.length + 1; // includes owner
+        return selectedSplitKeys
+            .map((key) => {
+                const member = memberOptions.find((m) => m.key === key);
+                if (!member) return null;
+                let shareAmount = 0;
+                let sharePct = 0;
+                if (splitMode === "equal") {
+                    sharePct = Math.round((100 / totalParticipants) * 100) / 100;
+                    shareAmount = Math.round((totalAmount / totalParticipants) * 100) / 100;
+                } else if (splitMode === "percentage") {
+                    const pct = Number(splitValues[key] || 0);
+                    sharePct = Number.isNaN(pct) ? 0 : Math.round(pct * 100) / 100;
+                    shareAmount = Math.round(((totalAmount * sharePct) / 100) * 100) / 100;
+                } else {
+                    const amt = Number(splitValues[key] || 0);
+                    shareAmount = Number.isNaN(amt) ? 0 : Math.round(amt * 100) / 100;
+                    sharePct = totalAmount > 0 ? Math.round(((shareAmount / totalAmount) * 100) * 100) / 100 : 0;
+                }
+                return {
+                    key,
+                    groupId: member.groupId,
+                    participantUserId: member.userId,
+                    name: member.name,
+                    amount: shareAmount,
+                    percentage: sharePct,
+                };
+            })
+            .filter((item): item is NonNullable<typeof item> => item !== null);
+    }, [splitEnabled, selectedSplitKeys, totalAmount, splitMode, splitValues, memberOptions]);
+
+    const totalParticipantsShare = useMemo(
+        () => Math.round(computedSplits.reduce((sum, s) => sum + s.amount, 0) * 100) / 100,
+        [computedSplits]
+    );
+    const ownerShareAmount = Math.max(0, Math.round((totalAmount - totalParticipantsShare) * 100) / 100);
+    const ownerSharePct = totalAmount > 0 ? Math.max(0, Math.round(((ownerShareAmount / totalAmount) * 100) * 100) / 100) : 0;
+
+    const handleToggleSplitEnabled = (checked: boolean) => {
+        setSplitEnabled(checked);
+        setErrorSplit(null);
+        if (checked && selectedSplitKeys.length === 0 && memberOptions.length === 1) {
+            setSelectedSplitKeys([memberOptions[0].key]);
+        }
+    };
+
+    const handleToggleSplitMember = (memberKey: string) => {
+        setErrorSplit(null);
+        setSelectedSplitKeys((prev) => {
+            const next = prev.includes(memberKey)
+                ? prev.filter((k) => k !== memberKey)
+                : [...prev, memberKey];
+            if (splitMode === "percentage" && next.length > 0) {
+                const defaultPct = String(Math.round((100 / (next.length + 1)) * 100) / 100);
+                setSplitValues((vals) => {
+                    const updated = { ...vals };
+                    for (const k of next) {
+                        if (!updated[k]) updated[k] = defaultPct;
+                    }
+                    return updated;
+                });
+            }
+            return next;
+        });
+    };
+
+    const handleChangeSplitMode = (nextMode: "equal" | "percentage" | "fixed") => {
+        setSplitMode(nextMode);
+        setErrorSplit(null);
+        if (selectedSplitKeys.length > 0) {
+            const count = selectedSplitKeys.length + 1;
+            const nextVals: Record<string, string> = {};
+            for (const k of selectedSplitKeys) {
+                if (nextMode === "percentage") {
+                    nextVals[k] = String(Math.round((100 / count) * 100) / 100);
+                } else if (nextMode === "fixed" && totalAmount > 0) {
+                    nextVals[k] = String(Math.round((totalAmount / count) * 100) / 100);
+                }
+            }
+            setSplitValues(nextVals);
+        }
+    };
+
+    const handleSelectGroupTransfer = () => {
+        setIsGroupTransfer(true);
+        setSplitEnabled(false);
+        setErrorSplit(null);
+        setErrorDescription(null);
+        setErrorMember(null);
+        if (!selectedMemberKey && memberOptions.length === 1) {
+            setSelectedMemberKey(memberOptions[0].key);
+        }
+    };
+
     const handleTransactionSubmit = async () => {
+        if (isGroupTransfer) {
+            const areEntriesValid = validateEntries();
+            const selectedMember = memberOptions.find((m) => m.key === selectedMemberKey);
+            if (!selectedMember) {
+                setErrorMember(t("groups.transfer.select_recipient_error"));
+            } else {
+                setErrorMember(null);
+            }
+            if (!areEntriesValid || !selectedMember) return;
+
+            setIsPending(true);
+            setError(null);
+            try {
+                await transferGroupFundsMutation.mutateAsync({
+                    groupId: selectedMember.groupId,
+                    toUserId: selectedMember.userId,
+                    fromEnvelopeId: envelopeId,
+                    amount: Number(entries[0].amount),
+                    year,
+                    month,
+                    description: description.trim() || undefined,
+                });
+                clearTransactionForm();
+                handleClose();
+            } catch (err: any) {
+                setError(err);
+            } finally {
+                setIsPending(false);
+            }
+            return;
+        }
+
         const isDescValid = validateDescription();
         const areEntriesValid = validateEntries();
         if (!isDescValid || !areEntriesValid) return;
+
+        let splitsPayload: TransactionSplitInput[] | undefined;
+        if (!data && splitEnabled) {
+            if (selectedSplitKeys.length === 0) {
+                setErrorSplit(t("bill_split.validation.select_member"));
+                return;
+            }
+            if (computedSplits.some((s) => s.amount <= 0)) {
+                setErrorSplit(t("bill_split.validation.invalid_amount"));
+                return;
+            }
+            if (totalParticipantsShare > totalAmount) {
+                setErrorSplit(t("bill_split.validation.exceeds_total"));
+                return;
+            }
+            setErrorSplit(null);
+            splitsPayload = computedSplits.map((s) => ({
+                groupId: s.groupId,
+                participantUserId: s.participantUserId,
+                amount: s.amount,
+                percentage: s.percentage,
+            }));
+        }
 
         setIsPending(true);
         setError(null);
@@ -286,6 +523,7 @@ export function TransactionForm({
                     referenceMonth: month,
                     type: "Debit",
                     ...(supportsEntries ? { entries: formattedEntries } : {}),
+                    ...(splitsPayload && splitsPayload.length > 0 ? { splits: splitsPayload } : {}),
                 });
             }
 
@@ -470,6 +708,9 @@ export function TransactionForm({
                                         paymentMethod={entry.paymentMethod}
                                         creditCardId={entry.creditCardId}
                                         creditCards={creditCards}
+                                        allowGroupTransfer={canTransferToMember && index === 0}
+                                        isGroupTransfer={isGroupTransfer && index === 0}
+                                        onSelectGroupTransfer={handleSelectGroupTransfer}
                                         onChange={(nextMethod, nextCardId) =>
                                             handleEntryPaymentMethodChange(
                                                 index,
@@ -478,6 +719,39 @@ export function TransactionForm({
                                             )
                                         }
                                     />
+
+                                    {isGroupTransfer && index === 0 && (
+                                        <Stack spacing={1.5} sx={{ mt: 1.5 }}>
+                                            <FormControl fullWidth error={!!errorMember}>
+                                                <InputLabel id="transfer-recipient-label">
+                                                    {t("groups.transfer.recipient_label")}
+                                                </InputLabel>
+                                                <Select
+                                                    labelId="transfer-recipient-label"
+                                                    value={selectedMemberKey}
+                                                    label={t("groups.transfer.recipient_label")}
+                                                    onChange={(e) => {
+                                                        setSelectedMemberKey(e.target.value);
+                                                        setErrorMember(null);
+                                                    }}
+                                                >
+                                                    {memberOptions.map((member) => (
+                                                        <MenuItem key={member.key} value={member.key}>
+                                                            {groups.length > 1
+                                                                ? `${member.name} (${member.groupName})`
+                                                                : member.name}
+                                                        </MenuItem>
+                                                    ))}
+                                                </Select>
+                                                {errorMember && (
+                                                    <FormHelperText>{errorMember}</FormHelperText>
+                                                )}
+                                            </FormControl>
+                                            <Alert severity="info">
+                                                {t("groups.transfer.explanation")}
+                                            </Alert>
+                                        </Stack>
+                                    )}
 
                                     {entries.length > 1 && (
                                         <TextField
@@ -502,7 +776,7 @@ export function TransactionForm({
                         </Typography>
                     )}
 
-                    {supportsEntries && (
+                    {supportsEntries && !isGroupTransfer && (
                         <Button
                             size="small"
                             variant="text"
@@ -512,6 +786,182 @@ export function TransactionForm({
                         >
                             {t("common.add")}
                         </Button>
+                    )}
+
+                    {!data && !isGroupTransfer && memberOptions.length > 0 && (
+                        <Box
+                            sx={{
+                                mt: 2,
+                                p: 1.5,
+                                borderRadius: 1.5,
+                                border: (theme) => `1px solid ${theme.palette.divider}`,
+                                bgcolor: (theme) => alpha(theme.palette.grey[500], 0.05),
+                            }}
+                        >
+                            <FormControlLabel
+                                control={
+                                    <Switch
+                                        size="small"
+                                        checked={splitEnabled}
+                                        onChange={(e) => handleToggleSplitEnabled(e.target.checked)}
+                                    />
+                                }
+                                label={
+                                    <Typography variant="subtitle2" fontWeight={700}>
+                                        {t("bill_split.toggle_label")}
+                                    </Typography>
+                                }
+                            />
+
+                            {splitEnabled && (
+                                <Stack spacing={1.5} sx={{ mt: 1.5 }}>
+                                    <ToggleButtonGroup
+                                        size="small"
+                                        exclusive
+                                        fullWidth
+                                        value={splitMode}
+                                        onChange={(_, val) => val && handleChangeSplitMode(val)}
+                                    >
+                                        <ToggleButton value="equal">
+                                            {t("bill_split.modes.equal")}
+                                        </ToggleButton>
+                                        <ToggleButton value="percentage">
+                                            {t("bill_split.modes.percentage")}
+                                        </ToggleButton>
+                                        <ToggleButton value="fixed">
+                                            {t("bill_split.modes.fixed")}
+                                        </ToggleButton>
+                                    </ToggleButtonGroup>
+
+                                    <Stack spacing={1}>
+                                        {memberOptions.map((member) => {
+                                            const checked = selectedSplitKeys.includes(member.key);
+                                            const computed = computedSplits.find((s) => s.key === member.key);
+                                            return (
+                                                <Stack
+                                                    key={member.key}
+                                                    direction="row"
+                                                    alignItems="center"
+                                                    justifyContent="space-between"
+                                                    spacing={1}
+                                                >
+                                                    <FormControlLabel
+                                                        sx={{ m: 0, flex: 1 }}
+                                                        control={
+                                                            <Checkbox
+                                                                size="small"
+                                                                checked={checked}
+                                                                onChange={() =>
+                                                                    handleToggleSplitMember(member.key)
+                                                                }
+                                                            />
+                                                        }
+                                                        label={
+                                                            <Typography variant="body2" fontWeight={600}>
+                                                                {groups.length > 1
+                                                                    ? `${member.name} (${member.groupName})`
+                                                                    : member.name}
+                                                            </Typography>
+                                                        }
+                                                    />
+
+                                                    {checked && splitMode === "equal" && (
+                                                        <Typography
+                                                            variant="body2"
+                                                            fontWeight={700}
+                                                            color="primary.main"
+                                                        >
+                                                            {fCurrency(computed?.amount ?? 0)} (
+                                                            {computed?.percentage ?? 0}%)
+                                                        </Typography>
+                                                    )}
+
+                                                    {checked && splitMode === "percentage" && (
+                                                        <Stack direction="row" spacing={1} alignItems="center">
+                                                            <TextField
+                                                                size="small"
+                                                                type="number"
+                                                                value={splitValues[member.key] ?? ""}
+                                                                onChange={(e) => {
+                                                                    setSplitValues((prev) => ({
+                                                                        ...prev,
+                                                                        [member.key]: e.target.value,
+                                                                    }));
+                                                                    setErrorSplit(null);
+                                                                }}
+                                                                sx={{ width: 92 }}
+                                                                slotProps={{
+                                                                    input: {
+                                                                        endAdornment: (
+                                                                            <InputAdornment position="end">
+                                                                                %
+                                                                            </InputAdornment>
+                                                                        ),
+                                                                    },
+                                                                }}
+                                                            />
+                                                            <Typography
+                                                                variant="caption"
+                                                                color="text.secondary"
+                                                                sx={{ minWidth: 72, textAlign: "right" }}
+                                                            >
+                                                                {fCurrency(computed?.amount ?? 0)}
+                                                            </Typography>
+                                                        </Stack>
+                                                    )}
+
+                                                    {checked && splitMode === "fixed" && (
+                                                        <Box sx={{ width: 130 }}>
+                                                            <CurrencyInput
+                                                                size="small"
+                                                                fullWidth
+                                                                name={`split-amount-${member.key}`}
+                                                                value={splitValues[member.key] ?? ""}
+                                                                onChange={(val) => {
+                                                                    setSplitValues((prev) => ({
+                                                                        ...prev,
+                                                                        [member.key]: val,
+                                                                    }));
+                                                                    setErrorSplit(null);
+                                                                }}
+                                                            />
+                                                        </Box>
+                                                    )}
+                                                </Stack>
+                                            );
+                                        })}
+                                    </Stack>
+
+                                    {selectedSplitKeys.length > 0 && totalAmount > 0 && (
+                                        <>
+                                            <Divider />
+                                            <Stack
+                                                direction="row"
+                                                justifyContent="space-between"
+                                                alignItems="center"
+                                            >
+                                                <Typography variant="caption" color="text.secondary">
+                                                    {t("bill_split.your_share")}
+                                                </Typography>
+                                                <Typography variant="subtitle2" fontWeight={700}>
+                                                    {fCurrency(ownerShareAmount)} ({ownerSharePct}%)
+                                                </Typography>
+                                            </Stack>
+                                        </>
+                                    )}
+
+                                    {errorSplit && (
+                                        <Typography variant="caption" color="error">
+                                            {errorSplit}
+                                        </Typography>
+                                    )}
+
+                                    <Alert severity="info" sx={{ py: 0.5 }}>
+                                        {t("bill_split.hint")}
+                                    </Alert>
+                                </Stack>
+                            )}
+                        </Box>
                     )}
                 </Box>
             </Box>

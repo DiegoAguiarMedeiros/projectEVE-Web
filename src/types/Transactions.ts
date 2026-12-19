@@ -55,6 +55,29 @@ export interface TransactionEntry {
     creditCardClosingDay?: number | null;
 }
 
+export interface TransactionSplitInput {
+    groupId: string;
+    participantUserId: string;
+    amount: number;
+    percentage?: number;
+}
+
+export interface TransactionSplitParticipant {
+    id: string;
+    participantUserId: string;
+    participantName: string;
+    amount: number;
+    percentage?: number | null;
+    status: "pending" | "paid";
+    paidAt?: string | null;
+}
+
+export interface TransactionSplitInfo {
+    role: "owner" | "participant";
+    ownerName?: string;
+    participants?: TransactionSplitParticipant[];
+}
+
 export interface Transactions {
     id: string;
     creditCardId?: string;
@@ -72,10 +95,13 @@ export interface Transactions {
     status: TransactionsStatus;
     isTranslatable?: boolean;
     entries?: TransactionEntry[];
+    splitInfo?: TransactionSplitInfo;
 }
 
 
-export interface TransactionsPost extends Omit<Transactions, "id"> { }
+export interface TransactionsPost extends Omit<Transactions, "id"> {
+    splits?: TransactionSplitInput[];
+}
 export interface TransactionsUpdateStatus extends Omit<Transactions,
     "creditCardId" |
     "envelopeId" |

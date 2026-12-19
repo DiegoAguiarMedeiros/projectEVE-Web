@@ -242,6 +242,50 @@ function ExpandableTransactionRow({
                                 sx={{ height: 22, fontSize: "0.72rem" }}
                             />
                         )}
+                        {row.splitInfo?.role === "owner" &&
+                            row.splitInfo.participants &&
+                            row.splitInfo.participants.length > 0 && (() => {
+                                const paidSplits = row.splitInfo.participants.filter(
+                                    (p) => p.status === "paid"
+                                ).length;
+                                const totalSplits = row.splitInfo.participants.length;
+                                const allPaid = paidSplits === totalSplits;
+                                const tooltipLines = row.splitInfo.participants
+                                    .map(
+                                        (p) =>
+                                            `${p.participantName}: ${fCurrency(p.amount)} (${
+                                                p.status === "paid"
+                                                    ? t("transaction.status.completed")
+                                                    : t("transaction.status.pending")
+                                            })`
+                                    )
+                                    .join(" • ");
+                                return (
+                                    <Tooltip title={tooltipLines}>
+                                        <Chip
+                                            size="small"
+                                            color={allPaid ? "success" : "info"}
+                                            variant="outlined"
+                                            label={t("bill_split.badge_owner", {
+                                                paid: paidSplits,
+                                                total: totalSplits,
+                                            })}
+                                            sx={{ height: 22, fontSize: "0.72rem" }}
+                                        />
+                                    </Tooltip>
+                                );
+                            })()}
+                        {row.splitInfo?.role === "participant" && (
+                            <Chip
+                                size="small"
+                                color="secondary"
+                                variant="outlined"
+                                label={t("bill_split.badge_participant", {
+                                    name: row.splitInfo.ownerName || "",
+                                })}
+                                sx={{ height: 22, fontSize: "0.72rem" }}
+                            />
+                        )}
                     </Stack>
                 </TableCell>
 

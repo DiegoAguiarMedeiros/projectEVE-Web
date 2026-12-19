@@ -13,6 +13,7 @@ import { CreditCards, filterCardsByPaymentMethod } from "src/types/CreditCards";
 import { allPaymentMethod, PaymentMethod } from "src/types/Transactions";
 
 const CARD_VALUE_SEPARATOR = "::";
+const GROUP_TRANSFER_VALUE = "__group_transfer__";
 const CREDIT_CARD_METHOD: PaymentMethod = "envelope.transaction.payment_method.CreditCard";
 const DEBIT_CARD_METHOD: PaymentMethod = "envelope.transaction.payment_method.DebitCard";
 
@@ -25,6 +26,9 @@ type PaymentMethodSelectProps = {
   paymentMethod: PaymentMethod;
   creditCardId: string;
   creditCards: CreditCards[];
+  allowGroupTransfer?: boolean;
+  isGroupTransfer?: boolean;
+  onSelectGroupTransfer?: () => void;
   onChange: (paymentMethod: PaymentMethod, creditCardId: string) => void;
 };
 
@@ -42,6 +46,9 @@ export function PaymentMethodSelect({
   paymentMethod,
   creditCardId,
   creditCards,
+  allowGroupTransfer = false,
+  isGroupTransfer = false,
+  onSelectGroupTransfer,
   onChange,
 }: PaymentMethodSelectProps) {
   const { t } = useTranslation();
@@ -80,14 +87,22 @@ export function PaymentMethodSelect({
       });
     }
 
+    if (allowGroupTransfer) {
+      items.push({
+        value: GROUP_TRANSFER_VALUE,
+        label: t("envelope.transaction.payment_method.GroupTransfer"),
+      });
+    }
+
     return items;
-  }, [creditCards, t]);
+  }, [creditCards, allowGroupTransfer, t]);
 
   const isCardMethod =
     paymentMethod === CREDIT_CARD_METHOD || paymentMethod === DEBIT_CARD_METHOD;
 
-  const rawSelectedValue =
-    isCardMethod && creditCardId
+  const rawSelectedValue = isGroupTransfer
+    ? GROUP_TRANSFER_VALUE
+    : isCardMethod && creditCardId
       ? `${paymentMethod}${CARD_VALUE_SEPARATOR}${creditCardId}`
       : paymentMethod;
 
@@ -95,6 +110,10 @@ export function PaymentMethodSelect({
 
   const handleChange = (event: SelectChangeEvent<string>) => {
     const selected = event.target.value;
+    if (selected === GROUP_TRANSFER_VALUE) {
+      onSelectGroupTransfer?.();
+      return;
+    }
     if (selected.includes(CARD_VALUE_SEPARATOR)) {
       const [method, cardId] = selected.split(CARD_VALUE_SEPARATOR);
       onChange(method as PaymentMethod, cardId);

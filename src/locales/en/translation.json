@@ -101,6 +101,14 @@
       "invalid_period": "Invalid period",
       "cannot_transfer_to_self": "You cannot transfer to yourself",
       "recipient_not_group_member": "Recipient is not a group member"
+    },
+    "bill_split": {
+      "invalid_amount": "Split amount must be greater than zero.",
+      "invalid_participant": "Invalid split participant.",
+      "cannot_split_with_self": "You cannot split a bill with yourself.",
+      "duplicate_participant": "Duplicate member in split.",
+      "participant_not_member": "Participant must be an accepted group member.",
+      "exceeds_total": "Sum of split shares exceeds the transaction total."
     }
   },
   "nav": {
@@ -181,7 +189,8 @@
         "BankTransfer": "Bank Transfer",
         "Pix": "Pix",
         "Reallocation": "Reallocation",
-        "DirectDebit": "Direct Debit"
+        "DirectDebit": "Direct Debit",
+        "GroupTransfer": "Transfer to member"
       },
       "status": {
         "paid": "Paid",
@@ -883,7 +892,9 @@
       "history_title": "Transfer history",
       "empty": "No transfers in this group.",
       "sent_to_label": "Sent to {{name}}",
-      "received_from_label": "Received from {{name}}"
+      "received_from_label": "Received from {{name}}",
+      "recipient_label": "Recipient",
+      "select_recipient_error": "Select a recipient member."
     },
     "feedback": {
       "created": "Group created!",
@@ -931,7 +942,9 @@
       "invite_accepted_title": "Invitation accepted",
       "invite_rejected_title": "Invitation declined",
       "item_shared_title": "New shared item",
-      "transfer_received_title": "Transfer received"
+      "transfer_received_title": "Transfer received",
+      "bill_split_received_title": "Split bill received",
+      "bill_split_paid_title": "Split bill paid"
     }
   },
   "notifications_panel": {
@@ -950,7 +963,11 @@
       "item_shared_title": "New shared item",
       "item_shared_body": "{{user}} shared {{type}} \"{{item}}\" in \"{{group}}\".",
       "transfer_received_title": "Transfer received",
-      "transfer_received_body": "{{user}} transferred {{amount}} to you in \"{{group}}\". Allocate it in My Income."
+      "transfer_received_body": "{{user}} transferred {{amount}} to you in \"{{group}}\". Allocate it in My Income.",
+      "bill_split_received_title": "Split bill received",
+      "bill_split_received_body": "{{user}} split \"{{description}}\" with you ({{amount}}) in envelope {{envelope}}.",
+      "bill_split_paid_title": "Split share paid",
+      "bill_split_paid_body": "{{user}} marked \"{{description}}\" as paid and {{amount}} was added to your envelope."
     },
     "all_caught_up": "All caught up!",
     "all_marked_read": "All notifications marked as read.",
@@ -978,5 +995,22 @@
     "empty_title": "No cards registered",
     "empty_subtitle": "Add your credit or debit cards in settings to track transactions per card.",
     "go_to_settings": "Go to settings"
+  },
+  "bill_split": {
+    "toggle_label": "Split bill with group members",
+    "modes": {
+      "equal": "Equal",
+      "percentage": "Percentage (%)",
+      "fixed": "Fixed amount"
+    },
+    "your_share": "Your share",
+    "hint": "The bill will automatically appear in each member's matching envelope. When they mark it as paid, the amount is credited to your envelope.",
+    "badge_owner": "Split • {{paid}}/{{total}} paid",
+    "badge_participant": "Split by {{name}}",
+    "validation": {
+      "select_member": "Select at least one member to split with.",
+      "invalid_amount": "All split amounts must be greater than zero.",
+      "exceeds_total": "The sum of splits cannot exceed the total bill amount."
+    }
   }
 }

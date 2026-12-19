@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Alert,
   Avatar,
   Box,
   Button,
@@ -22,44 +21,36 @@ import {
 } from "@mui/material";
 import {
   Add,
-  ArrowDownward,
-  ArrowUpward,
   DeleteOutline,
   EditOutlined,
   ExitToApp,
   Groups as GroupsIcon,
   PersonAdd,
   Share,
-  SwapHoriz,
 } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
 import { DashboardContent } from "src/layouts/dashboard";
 import { ChipTabs } from "src/shared/ui/molecules/chip-tabs/ChipTabs";
 import { useUser } from "src/features/profile/api/useUser";
 import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
-import { useDateFormat } from "src/hooks/useDateFormat";
 import { usePaths } from "src/hooks/usePaths";
-import { fCurrency } from "src/utils/format-number";
 import { Group } from "src/types/Groups";
 import {
   useDeleteGroup,
   useGroupInvitations,
   useGroupShares,
-  useGroupTransfers,
   useMyGroups,
   useRemoveMember,
   useRespondInvitation,
 } from "../api/useGroups";
 import { CreateEditGroupModal } from "../components/CreateEditGroupModal";
 import { InviteMemberModal } from "../components/InviteMemberModal";
-import { GroupTransferModal } from "../components/GroupTransferModal";
 import { SharedResourcesSection } from "../components/SharedResourcesSection";
 
 export function GroupsView() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const paths = usePaths();
-  const { formatDate } = useDateFormat();
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: currentUser } = useUser();
@@ -74,7 +65,6 @@ export function GroupsView() {
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<Group | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [transferOpen, setTransferOpen] = useState(false);
 
   const respondInvitationMutation = useRespondInvitation();
   const deleteGroupMutation = useDeleteGroup();
@@ -102,14 +92,12 @@ export function GroupsView() {
   );
 
   const { data: sharesData } = useGroupShares(activeGroup?.id, year, month);
-  const { data: transfers = [] } = useGroupTransfers(activeGroup?.id);
 
   const isOwner = activeGroup?.ownerId === currentUser?.id;
 
   const tabItems = [
-    { label: t("groups.tabs.shared"),index:1, icon: <Share fontSize="small" /> },
-    { label: t("groups.tabs.transfers"), index: 2, icon: <SwapHoriz fontSize="small" /> },
-    { label: t("groups.tabs.members"), index: 3, icon: <GroupsIcon fontSize="small" /> },
+    { label: t("groups.tabs.shared"), index: 1, icon: <Share fontSize="small" /> },
+    { label: t("groups.tabs.members"), index: 2, icon: <GroupsIcon fontSize="small" /> },
   ];
 
   const handleSelectGroup = (groupId: string) => {
@@ -337,15 +325,6 @@ export function GroupsView() {
                     </Box>
 
                     <Stack direction="row" spacing={1}>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        startIcon={<SwapHoriz />}
-                        onClick={() => setTransferOpen(true)}
-                      >
-                        {t("groups.transfer.button")}
-                      </Button>
-
                       {isOwner ? (
                         <>
                           <Tooltip title={t("common.edit")}>
@@ -437,127 +416,6 @@ export function GroupsView() {
                   )}
 
                   {activeTab === 1 && (
-                    <Stack spacing={2.5}>
-                      <Stack
-                        direction="row"
-                        justifyContent="space-between"
-                        alignItems="center"
-                      >
-                        <Typography variant="subtitle1" fontWeight={700}>
-                          {t("groups.transfer.history_title")}
-                        </Typography>
-                        <Button
-                          variant="contained"
-                          startIcon={<SwapHoriz />}
-                          onClick={() => setTransferOpen(true)}
-                        >
-                          {t("groups.transfer.button")}
-                        </Button>
-                      </Stack>
-
-                      <Alert severity="info">
-                        {t("groups.transfer.explanation")}
-                      </Alert>
-
-                      {transfers.length === 0 ? (
-                        <Card
-                          variant="outlined"
-                          sx={{
-                            p: 4,
-                            textAlign: "center",
-                            bgcolor: "background.neutral",
-                          }}
-                        >
-                          <Typography variant="body2" color="text.secondary">
-                            {t("groups.transfer.empty")}
-                          </Typography>
-                        </Card>
-                      ) : (
-                        <Stack spacing={1.25}>
-                          {transfers.map((tr) => {
-                            const isSent = tr.fromUserId === currentUser?.id;
-                            return (
-                              <Card
-                                key={tr.id}
-                                variant="outlined"
-                                sx={{ p: 2 }}
-                              >
-                                <Stack
-                                  direction="row"
-                                  justifyContent="space-between"
-                                  alignItems="center"
-                                  spacing={2}
-                                >
-                                  <Stack
-                                    direction="row"
-                                    spacing={1.5}
-                                    alignItems="center"
-                                  >
-                                    <Avatar
-                                      sx={{
-                                        bgcolor: isSent
-                                          ? "error.lighter"
-                                          : "success.lighter",
-                                        color: isSent
-                                          ? "error.main"
-                                          : "success.main",
-                                        width: 36,
-                                        height: 36,
-                                      }}
-                                    >
-                                      {isSent ? (
-                                        <ArrowUpward fontSize="small" />
-                                      ) : (
-                                        <ArrowDownward fontSize="small" />
-                                      )}
-                                    </Avatar>
-                                    <Box>
-                                      <Typography
-                                        variant="subtitle2"
-                                        fontWeight={700}
-                                      >
-                                        {tr.description}
-                                      </Typography>
-                                      <Typography
-                                        variant="caption"
-                                        color="text.secondary"
-                                      >
-                                        {isSent
-                                          ? t("groups.transfer.sent_to_label", {
-                                              name: tr.toUserName || "",
-                                            })
-                                          : t(
-                                              "groups.transfer.received_from_label",
-                                              {
-                                                name: tr.fromUserName || "",
-                                              }
-                                            )}{" "}
-                                        • {formatDate(tr.createdAt)} (
-                                        {String(tr.month).padStart(2, "0")}/
-                                        {tr.year})
-                                      </Typography>
-                                    </Box>
-                                  </Stack>
-
-                                  <Typography
-                                    variant="subtitle1"
-                                    fontWeight={800}
-                                    color={
-                                      isSent ? "error.main" : "success.main"
-                                    }
-                                  >
-                                    {isSent ? "−" : "+"} {fCurrency(tr.amount)}
-                                  </Typography>
-                                </Stack>
-                              </Card>
-                            );
-                          })}
-                        </Stack>
-                      )}
-                    </Stack>
-                  )}
-
-                  {activeTab === 2 && (
                     <Stack spacing={2.5}>
                       <Stack
                         direction="row"
@@ -699,18 +557,11 @@ export function GroupsView() {
       />
 
       {activeGroup && (
-        <>
-          <InviteMemberModal
-            open={inviteOpen}
-            onClose={() => setInviteOpen(false)}
-            groupId={activeGroup.id}
-          />
-          <GroupTransferModal
-            open={transferOpen}
-            onClose={() => setTransferOpen(false)}
-            group={activeGroup}
-          />
-        </>
+        <InviteMemberModal
+          open={inviteOpen}
+          onClose={() => setInviteOpen(false)}
+          groupId={activeGroup.id}
+        />
       )}
     </DashboardContent>
   );

@@ -319,6 +319,9 @@ export function useTransferGroupFunds() {
       queryClient.invalidateQueries({ queryKey: ["group-transfers"] });
       queryClient.invalidateQueries({ queryKey: ["envelopes"] });
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["graph-analytics-current-envelopes"] });
+      queryClient.invalidateQueries({ queryKey: ["graph-analytics-envelopes-month-overview"] });
+      queryClient.invalidateQueries({ queryKey: ["graph-analytics-envelopes-by-year"] });
       enqueueSnackbar(t("groups.feedback.transfer_sent"), {
         variant: "success",
       });
