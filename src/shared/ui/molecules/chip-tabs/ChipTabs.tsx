@@ -4,12 +4,13 @@ import { Box, Chip } from "@mui/material";
 type ChipTab = {
   label: string;
   index: number;
+  icon?: React.ReactElement;
 };
 
 type ChipTabsProps = {
-  tabs: ChipTab[];
-  activeIndex: number;
-  onChange: (index: number) => void;
+  readonly tabs: ChipTab[];
+  readonly activeIndex: number;
+  readonly onChange: (index: number) => void;
 };
 
 export function ChipTabs({ tabs, activeIndex, onChange }: ChipTabsProps) {
@@ -49,6 +50,7 @@ export function ChipTabs({ tabs, activeIndex, onChange }: ChipTabsProps) {
             key={tab.index}
             ref={(el) => { chipRefs.current[tab.index] = el; }}
             label={tab.label}
+            icon={tab.icon}
             size="medium"
             variant={activeIndex === tab.index ? "filled" : "outlined"}
             color={activeIndex === tab.index ? "primary" : "default"}

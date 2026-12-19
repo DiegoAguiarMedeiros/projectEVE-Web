@@ -24,6 +24,7 @@ import SkeletonLoading from "src/shared/ui/atoms/skeleton/SkeletonLoading";
 import { DebtForm } from "src/features/debts/components/organisms/DebtForm";
 import { DebtInstallmentsModal } from "src/features/debts/components/organisms/DebtInstallmentsModal";
 import { DebtEvolutionModal } from "src/features/debts/components/organisms/DebtEvolutionModal";
+import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import { useDeleteDebts } from "src/features/debts/api/useDeleteDebts";
 import { useDeleteAllDebts } from "src/features/debts/api/useDeleteAllDebts";
 import { useTranslation } from "react-i18next";
@@ -42,15 +43,17 @@ type DebtPageTableProps = {
     debtSummary: DebtSummary | undefined;
     envelopes: Envelopes[];
     table: ITable;
+    readOnly?: boolean;
 };
 
-export function DebtPageTable({ debts, debtSummary, envelopes, table }: DebtPageTableProps) {
+export function DebtPageTable({ debts, debtSummary, envelopes, table, readOnly = false }: DebtPageTableProps) {
     const { t, i18n } = useTranslation();
     const { symbol } = useCurrency();
     const { month: selectedMonth, year: selectedYear } = SelectedMonthYearStore();
 
     const [installmentsDebt, setInstallmentsDebt] = useState<Debts | null>(null);
     const [evolutionDebt, setEvolutionDebt] = useState<Debts | null>(null);
+    const [sharingDebt, setSharingDebt] = useState<Debts | null>(null);
 
     const deleteDebtMutation = useDeleteDebts();
     const deleteAllDebtsMutation = useDeleteAllDebts();
@@ -98,8 +101,16 @@ export function DebtPageTable({ debts, debtSummary, envelopes, table }: DebtPage
                     installmentsTotal,
                     getNextPaymentDate(row),
                 ]}
+                readOnly={readOnly}
                 extraActions={
                     <>
+                        {!readOnly && (
+                            <Tooltip title={t("groups.share.action")}>
+                                <IconButton size="small" onClick={(e) => { e.stopPropagation(); setSharingDebt(row); }}>
+                                    <Iconify icon="solar:share-bold" />
+                                </IconButton>
+                            </Tooltip>
+                        )}
                         <Tooltip title={t("debts_page.actions.view_installments")}>
                             <IconButton size="small" onClick={(e) => { e.stopPropagation(); setInstallmentsDebt(row); }}>
                                 <Iconify icon="solar:list-bold" />
@@ -161,11 +172,13 @@ export function DebtPageTable({ debts, debtSummary, envelopes, table }: DebtPage
             </Grid>
 
             <Card sx={{ width: "100%", flex: 1, minHeight: 0, display: "flex", flexDirection: "column", boxShadow: "none", border: `1px solid var(--layout-nav-border-color)`, borderRadius: 0 }}>
-                <TableToolbar
-                    numSelected={table.selected.length}
-                    form={<DebtForm envelopes={envelopes} buttonLabel={t("common.add")} />}
-                    onDeleteSelected={handleDeleteSelected}
-                />
+                {!readOnly && (
+                    <TableToolbar
+                        numSelected={table.selected.length}
+                        form={<DebtForm envelopes={envelopes} buttonLabel={t("common.add")} />}
+                        onDeleteSelected={handleDeleteSelected}
+                    />
+                )}
 
                 <TableContainer sx={{ overflow: "auto", flex: 1, minHeight: 0 }}>
                     <Table sx={{ minWidth: 800 }}>
@@ -176,6 +189,7 @@ export function DebtPageTable({ debts, debtSummary, envelopes, table }: DebtPage
                                 rowCount={visibleDebts.length}
                                 numSelected={visibleDebts.filter((debt) => table.selected.includes(debt.id)).length}
                                 onSort={table.onSort}
+                                hideCheckbox={readOnly}
                                 onSelectAllRows={(checked) =>
                                     table.onSelectAllRows(
                                         checked,
@@ -240,6 +254,13 @@ export function DebtPageTable({ debts, debtSummary, envelopes, table }: DebtPage
                     onClose={() => setEvolutionDebt(null)}
                 />
             )}
+            <ShareWithGroupModal
+                open={Boolean(sharingDebt)}
+                onClose={() => setSharingDebt(null)}
+                resourceType="debt"
+                resourceId={sharingDebt?.id}
+                resourceLabel={sharingDebt?.description}
+            />
         </Box>
     );
 }

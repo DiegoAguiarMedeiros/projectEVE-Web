@@ -11,10 +11,12 @@ export function usePaths(): Paths {
   return useMemo(() => ({
     home: getPath(lang, 'home'),
     envelopes: getPath(lang, 'envelopes'),
+    cards: getPath(lang, 'cards'),
     reallocation: getPath(lang, 'reallocation'),
     incomes: getPath(lang, 'incomes'),
     goals: getPath(lang, 'goals'),
     debts: getPath(lang, 'debts'),
+    groups: getPath(lang, 'groups'),
     settings: getPath(lang, 'settings'),
     profile: getPath(lang, 'profile'),
     completeRegistration: getPath(lang, 'completeRegistration'),

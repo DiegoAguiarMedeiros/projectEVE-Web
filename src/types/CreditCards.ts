@@ -9,6 +9,7 @@ export interface CreditCards {
     type?: CardType;
     closingDay?: number | null;
     dueDay?: number | null;
+    color?: string | null;
     active: boolean;
     userId: string;
 }

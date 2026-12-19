@@ -7,18 +7,24 @@ import Fade from "@mui/material/Fade";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { Card } from "@mui/material";
+import { varAlpha } from "src/theme/styles";
 
-const style = {
+const style = (theme: any) => ({
   position: "absolute",
   top: "50%",
   left: "50%",
   transform: "translate(-50%, -50%)",
-  maxWidth: '800px',
-  width: '95%',
-  bgcolor: "background.neutral",
-  boxShadow: 24,
+  maxWidth: "800px",
+  width: "95%",
+  bgcolor: theme.palette.mode === "dark" ? theme.palette.grey[800] : "#FFFFFF",
+  border: `1px solid ${varAlpha(
+    theme.palette.grey["500Channel"],
+    theme.palette.mode === "dark" ? 0.36 : 0.22
+  )}`,
+  borderRadius: 2,
+  boxShadow: theme.customShadows?.dialog ?? 24,
   p: 4,
-};
+});
 
 
 type TransitionsModalProps = {
@@ -56,7 +62,7 @@ export default function TransitionsModal({ openButton, okButton, children, open,
         }}
       >
         <Fade in={open} >
-          <Card sx={{ ...style }}>
+          <Card sx={style}>
             {children as React.ReactElement}
             <Box
               display="flex"

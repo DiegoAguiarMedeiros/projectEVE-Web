@@ -17,6 +17,7 @@ type CustomTableHeadProps = {
   headLabel: Record<string, any>[];
   onSelectAllRows: (checked: boolean) => void;
   activeBorderColor?: string;
+  hideCheckbox?: boolean;
 };
 
 export function CustomTableHead({
@@ -27,19 +28,22 @@ export function CustomTableHead({
   headLabel,
   numSelected,
   onSelectAllRows,
-  activeBorderColor
+  activeBorderColor,
+  hideCheckbox = false,
 }: CustomTableHeadProps) {
   return (
     <TableHead>
       <TableRow>
         <TableCell padding="checkbox" sx={{ backgroundColor: activeBorderColor ? `${activeBorderColor}87` : "var(--layout-nav-item-active-bg)" }}>
-          <Checkbox
-            indeterminate={numSelected > 0 && numSelected < rowCount}
-            checked={rowCount > 0 && numSelected === rowCount}
-            onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-              onSelectAllRows(event.target.checked)
-            }
-          />
+          {!hideCheckbox && (
+            <Checkbox
+              indeterminate={numSelected > 0 && numSelected < rowCount}
+              checked={rowCount > 0 && numSelected === rowCount}
+              onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+                onSelectAllRows(event.target.checked)
+              }
+            />
+          )}
         </TableCell>
 
         {headLabel.map((headCell) => (

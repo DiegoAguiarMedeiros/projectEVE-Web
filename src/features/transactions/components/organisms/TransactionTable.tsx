@@ -9,9 +9,6 @@ import {
     Chip,
     Collapse,
     IconButton,
-    MenuItem,
-    MenuList,
-    Popover,
     Stack,
     Table,
     TableBody,
@@ -21,12 +18,10 @@ import {
     TableRow,
     Tooltip,
     Typography,
-    menuItemClasses,
 } from "@mui/material";
 import {
     Add,
     DeleteOutline,
-    EditOutlined,
     KeyboardArrowDown,
     KeyboardArrowUp,
 } from "@mui/icons-material";
@@ -41,6 +36,7 @@ import Chips from "src/shared/ui/atoms/chip/chip";
 import { TransactionForm } from "src/features/transactions/components/organisms/TransactionForm";
 import { QuickEntryDialog } from "src/features/transactions/components/organisms/QuickEntryDialog";
 import { TransactionEntriesModal } from "src/features/transactions/components/organisms/TransactionEntriesModal";
+import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import { useCurrency } from "src/hooks/useCurrency";
 import { Pagination } from "src/types/Pagination";
 import {
@@ -70,6 +66,8 @@ type TransactionTableProps = {
     allEnvelopes?: Envelopes[];
     typeFilter?: string;
     onTypeFilterChange?: (type: string) => void;
+    readOnly?: boolean;
+    showEnvelope?: boolean;
 };
 
 type ExpandableRowProps = {
@@ -86,6 +84,8 @@ type ExpandableRowProps = {
     onOpenEntriesModal: (tx: Transactions) => void;
     getTranslatedDescription: (desc: string, isTranslatable?: boolean) => string;
     formatDate: (date: any) => string;
+    readOnly?: boolean;
+    showEnvelope?: boolean;
 };
 
 function ExpandableTransactionRow({
@@ -102,12 +102,14 @@ function ExpandableTransactionRow({
     onOpenEntriesModal,
     getTranslatedDescription,
     formatDate,
+    readOnly = false,
+    showEnvelope = false,
 }: ExpandableRowProps) {
     const { t } = useTranslation();
     const { symbol, format } = useCurrency();
     const [expanded, setExpanded] = useState(false);
-    const [openPopover, setOpenPopover] = useState<HTMLButtonElement | null>(null);
     const [editTxOpen, setEditTxOpen] = useState(false);
+    const [shareTxOpen, setShareTxOpen] = useState(false);
     const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     const [editingEntry, setEditingEntry] = useState<TransactionEntry | null>(null);
 
@@ -183,15 +185,15 @@ function ExpandableTransactionRow({
                 tabIndex={-1}
                 role="checkbox"
                 selected={selected}
-                onClick={supportsEntries ? () => onOpenEntriesModal(row) : undefined}
+                onClick={!readOnly ? () => setEditTxOpen(true) : undefined}
                 sx={{
-                    cursor: supportsEntries ? "pointer" : "default",
+                    cursor: readOnly ? "default" : "pointer",
                     "& > *": { borderBottom: supportsEntries && expanded ? "unset" : undefined },
                 }}
             >
                 <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
                     <Stack direction="row" alignItems="center">
-                        <Checkbox disableRipple checked={selected} onChange={onSelectRow} />
+                        {!readOnly && <Checkbox disableRipple checked={selected} onChange={onSelectRow} />}
                         {supportsEntries && (
                             <IconButton
                                 size="small"
@@ -237,6 +239,32 @@ function ExpandableTransactionRow({
                     </Stack>
                 </TableCell>
 
+                {showEnvelope && (() => {
+                    const rowEnv = allEnvelopes?.find((e) => e.id === row.envelopeId);
+                    const envColor = rowEnv?.color;
+                    return (
+                        <TableCell>
+                            {rowEnv ? (
+                                <Chip
+                                    size="small"
+                                    variant="outlined"
+                                    label={t(rowEnv.name)}
+                                    sx={{
+                                        height: 22,
+                                        fontSize: "0.75rem",
+                                        fontWeight: 600,
+                                        borderColor: envColor || undefined,
+                                        color: envColor || undefined,
+                                        bgcolor: envColor ? alpha(envColor, 0.1) : undefined,
+                                    }}
+                                />
+                            ) : (
+                                "—"
+                            )}
+                        </TableCell>
+                    );
+                })()}
+
                 <TableCell>
                     {type === "Debit"
                         ? t("envelope.transaction.type.debit")
@@ -274,14 +302,18 @@ function ExpandableTransactionRow({
                         <Chip
                             label={t("transaction.entries.partial")}
                             color="info"
-                            sx={{ color: "white", cursor: "pointer" }}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onUpdateStatus({
-                                    id,
-                                    status: "transaction.status.completed",
-                                });
-                            }}
+                            sx={{ color: "white", cursor: readOnly ? "default" : "pointer" }}
+                            onClick={
+                                readOnly
+                                    ? undefined
+                                    : (e) => {
+                                          e.stopPropagation();
+                                          onUpdateStatus({
+                                              id,
+                                              status: "transaction.status.completed",
+                                          });
+                                      }
+                            }
                         />
                     ) : (
                         <Box
@@ -299,48 +331,57 @@ function ExpandableTransactionRow({
                                 ]}
                                 nonMatchColor={isOverdue ? "error" : "warning"}
                                 fieldName="transaction.status.completed"
-                                click={() =>
-                                    onUpdateStatus({
-                                        id,
-                                        status:
-                                            status === "transaction.status.completed"
-                                                ? "transaction.status.pending"
-                                                : "transaction.status.completed",
-                                    })
+                                click={
+                                    readOnly
+                                        ? () => {}
+                                        : () =>
+                                              onUpdateStatus({
+                                                  id,
+                                                  status:
+                                                      status === "transaction.status.completed"
+                                                          ? "transaction.status.pending"
+                                                          : "transaction.status.completed",
+                                              })
                                 }
                             />
                         </Box>
                     )}
                 </TableCell>
 
-                <TableCell align="right">
-                    <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
-                        {supportsEntries && !isReallocation && (
-                            <Tooltip title={t("transaction.entries.quick_add_tooltip")}>
+                <TableCell align="right" onClick={(e) => e.stopPropagation()}>
+                    {!readOnly && (
+                        <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
+                            {supportsEntries && !isReallocation && (
+                                <Tooltip title={t("transaction.entries.quick_add_tooltip")}>
+                                    <IconButton
+                                        size="small"
+                                        color="primary"
+                                        onClick={handleOpenQuickAdd}
+                                    >
+                                        <Add fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
+                            )}
+                            <Tooltip title={t("common.delete")}>
                                 <IconButton
                                     size="small"
-                                    color="primary"
-                                    onClick={handleOpenQuickAdd}
+                                    color="error"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        onDelete(id);
+                                    }}
                                 >
-                                    <Add fontSize="small" />
+                                    <DeleteOutline fontSize="small" />
                                 </IconButton>
                             </Tooltip>
-                        )}
-                        <IconButton
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setOpenPopover(e.currentTarget);
-                            }}
-                        >
-                            <Iconify icon="eva:more-vertical-fill" />
-                        </IconButton>
-                    </Stack>
+                        </Stack>
+                    )}
                 </TableCell>
             </TableRow>
 
             {supportsEntries && (
             <TableRow>
-                <TableCell colSpan={8} sx={{ py: 0, bgcolor: (theme) => alpha(theme.palette.primary.main, 0.02) }}>
+                <TableCell colSpan={showEnvelope ? 9 : 8} sx={{ py: 0, bgcolor: (theme) => alpha(theme.palette.primary.main, 0.02) }}>
                     <Collapse in={expanded} timeout="auto" unmountOnExit>
                         <Box sx={{ py: 1.5, px: 3 }}>
                             <Stack
@@ -389,7 +430,14 @@ function ExpandableTransactionRow({
                                         return (
                                             <TableRow
                                                 key={entry.id ?? idx}
+                                                hover={!readOnly && !!entry.id && !isReallocation}
+                                                onClick={
+                                                    !readOnly && entry.id && !isReallocation
+                                                        ? () => handleOpenEditEntry(entry)
+                                                        : undefined
+                                                }
                                                 sx={{
+                                                    cursor: !readOnly && entry.id && !isReallocation ? "pointer" : "default",
                                                     "&:last-child td": { borderBottom: 0 },
                                                 }}
                                             >
@@ -448,27 +496,20 @@ function ExpandableTransactionRow({
                                                         sx={{ cursor: isReallocation ? "default" : "pointer" }}
                                                     />
                                                 </TableCell>
-                                                <TableCell align="right" sx={{ width: 100 }}>
-                                                    {entry.id && !isReallocation && (
-                                                        <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                                                            <Tooltip title={t("common.edit")}>
-                                                                <IconButton
-                                                                    size="small"
-                                                                    onClick={() => handleOpenEditEntry(entry)}
-                                                                >
-                                                                    <EditOutlined fontSize="small" />
-                                                                </IconButton>
-                                                            </Tooltip>
-                                                            <Tooltip title={t("common.delete")}>
-                                                                <IconButton
-                                                                    size="small"
-                                                                    color="error"
-                                                                    onClick={() => onDeleteEntry(id, entry.id!)}
-                                                                >
-                                                                    <DeleteOutline fontSize="small" />
-                                                                </IconButton>
-                                                            </Tooltip>
-                                                        </Stack>
+                                                <TableCell align="right" sx={{ width: 64 }}>
+                                                    {!readOnly && entry.id && !isReallocation && (
+                                                        <Tooltip title={t("common.delete")}>
+                                                            <IconButton
+                                                                size="small"
+                                                                color="error"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    onDeleteEntry(id, entry.id!);
+                                                                }}
+                                                            >
+                                                                <DeleteOutline fontSize="small" />
+                                                            </IconButton>
+                                                        </Tooltip>
                                                     )}
                                                 </TableCell>
                                             </TableRow>
@@ -482,63 +523,6 @@ function ExpandableTransactionRow({
             </TableRow>
             )}
 
-            <Popover
-                open={!!openPopover}
-                anchorEl={openPopover}
-                onClose={() => setOpenPopover(null)}
-                anchorOrigin={{ vertical: "top", horizontal: "left" }}
-                transformOrigin={{ vertical: "top", horizontal: "right" }}
-            >
-                <MenuList
-                    disablePadding
-                    sx={{
-                        p: 0.5,
-                        gap: 0.5,
-                        width: 160,
-                        display: "flex",
-                        flexDirection: "column",
-                        [`& .${menuItemClasses.root}`]: {
-                            px: 1,
-                            gap: 1.5,
-                            borderRadius: 0.75,
-                            [`&.${menuItemClasses.selected}`]: { bgcolor: "action.selected" },
-                        },
-                    }}
-                >
-                    {supportsEntries && !isReallocation && (
-                        <MenuItem
-                            onClick={() => {
-                                setOpenPopover(null);
-                                setEditingEntry(null);
-                                setQuickEntryOpen(true);
-                            }}
-                        >
-                            <Add fontSize="small" />
-                            {t("common.add")}
-                        </MenuItem>
-                    )}
-                    <MenuItem
-                        onClick={() => {
-                            setOpenPopover(null);
-                            setEditTxOpen(true);
-                        }}
-                    >
-                        <Iconify icon="solar:pen-bold" />
-                        {t("common.edit")}
-                    </MenuItem>
-                    <MenuItem
-                        onClick={() => {
-                            setOpenPopover(null);
-                            onDelete(id);
-                        }}
-                        sx={{ color: "error.main" }}
-                    >
-                        <Iconify icon="solar:trash-bin-trash-bold" />
-                        {t("common.delete")}
-                    </MenuItem>
-                </MenuList>
-            </Popover>
-
             <TransactionForm
                 data={row}
                 buttonLabel={t("common.edit")}
@@ -546,6 +530,14 @@ function ExpandableTransactionRow({
                 allEnvelopes={allEnvelopes}
                 externalOpen={editTxOpen}
                 onExternalClose={() => setEditTxOpen(false)}
+            />
+
+            <ShareWithGroupModal
+                open={shareTxOpen}
+                onClose={() => setShareTxOpen(false)}
+                resourceType="transaction"
+                resourceId={id}
+                resourceLabel={translatedDesc}
             />
 
             {supportsEntries && (
@@ -572,6 +564,8 @@ export function TransactionTable({
     allEnvelopes,
     typeFilter,
     onTypeFilterChange,
+    readOnly = false,
+    showEnvelope = false,
 }: TransactionTableProps) {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -657,27 +651,33 @@ export function TransactionTable({
             }}
         >
             <TableToolbar
-                numSelected={table.selected.length}
+                numSelected={readOnly ? 0 : table.selected.length}
                 form={
-                    <Box sx={{ display: "flex", gap: 2 }}>
-                        <Button
-                            variant="outlined"
-                            color="primary"
-                            startIcon={<Iconify icon="solar:transfer-vertical-bold-duotone" />}
-                            onClick={() => navigate(paths.reallocation)}
-                        >
-                            {t("common.reallocate")}
-                        </Button>
-                        <TransactionForm
-                            buttonLabel={t("common.add")}
-                            envelopeId={envelopeId}
-                            allEnvelopes={allEnvelopes}
-                        />
-                    </Box>
+                    readOnly ? undefined : (
+                        <Box sx={{ display: "flex", gap: 2 }}>
+                            {!showEnvelope && (
+                                <Button
+                                    variant="outlined"
+                                    color="primary"
+                                    startIcon={<Iconify icon="solar:transfer-vertical-bold-duotone" />}
+                                    onClick={() => navigate(paths.reallocation)}
+                                >
+                                    {t("common.reallocate")}
+                                </Button>
+                            )}
+                            {(envelopeId || (allEnvelopes && allEnvelopes.length > 0)) && (
+                                <TransactionForm
+                                    buttonLabel={t("common.add")}
+                                    envelopeId={envelopeId || allEnvelopes?.[0]?.id || ""}
+                                    allEnvelopes={allEnvelopes}
+                                />
+                            )}
+                        </Box>
+                    )
                 }
                 typeFilter={typeFilter}
                 onTypeFilterChange={onTypeFilterChange}
-                onDeleteSelected={DeleteSelectedTransactions}
+                onDeleteSelected={readOnly ? undefined : DeleteSelectedTransactions}
             />
 
             <TableContainer
@@ -703,6 +703,7 @@ export function TransactionTable({
                             }
                             headLabel={[
                                 { id: "description", label: t("transaction.headers.description") },
+                                ...(showEnvelope ? [{ id: "envelope", label: t("cards_page.table.envelope") }] : []),
                                 { id: "type", label: t("transaction.headers.type") },
                                 { id: "amount", label: t("transaction.headers.amount") },
                                 { id: "paymentMethod", label: t("transaction.headers.payment_method") },
@@ -711,6 +712,7 @@ export function TransactionTable({
                                 { id: "" },
                             ]}
                             activeBorderColor={activeBorderColor}
+                            hideCheckbox={readOnly}
                         />
                         <TableBody>
                             {transactions?.data.map((transaction) => (
@@ -719,7 +721,7 @@ export function TransactionTable({
                                     row={transaction}
                                     selected={table.selected.includes(transaction.id)}
                                     onSelectRow={() => table.onSelectRow(transaction.id)}
-                                    envelopeId={envelopeId}
+                                    envelopeId={transaction.envelopeId || envelopeId}
                                     allEnvelopes={allEnvelopes}
                                     supportsEntries={supportsEntries}
                                     onDelete={DeleteTransaction}
@@ -729,6 +731,8 @@ export function TransactionTable({
                                     onOpenEntriesModal={(tx) => setSelectedModalTxId(tx.id)}
                                     getTranslatedDescription={getTranslatedDescription}
                                     formatDate={formatDate}
+                                    readOnly={readOnly}
+                                    showEnvelope={showEnvelope}
                                 />
                             ))}
                         </TableBody>

@@ -15,6 +15,8 @@ type TransactionDisplayProps = {
   allEnvelopes?: Envelopes[];
   typeFilter?: string;
   onTypeFilterChange?: (type: string) => void;
+  readOnly?: boolean;
+  showEnvelope?: boolean;
 };
 
 export function TransactionDisplay({
@@ -25,6 +27,8 @@ export function TransactionDisplay({
   allEnvelopes,
   typeFilter = "both",
   onTypeFilterChange = () => {},
+  readOnly = false,
+  showEnvelope = false,
 }: TransactionDisplayProps) {
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down("md"));
 
@@ -37,6 +41,8 @@ export function TransactionDisplay({
         allEnvelopes={allEnvelopes}
         typeFilter={typeFilter}
         onTypeFilterChange={onTypeFilterChange}
+        readOnly={readOnly}
+        showEnvelope={showEnvelope}
       />
     );
   }
@@ -50,6 +56,8 @@ export function TransactionDisplay({
       allEnvelopes={allEnvelopes}
       typeFilter={typeFilter}
       onTypeFilterChange={onTypeFilterChange}
+      readOnly={readOnly}
+      showEnvelope={showEnvelope}
     />
   );
 }

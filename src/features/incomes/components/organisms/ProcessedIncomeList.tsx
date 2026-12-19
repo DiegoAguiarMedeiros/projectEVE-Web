@@ -17,6 +17,7 @@ type IncomeListProps = {
     totalProcessedIncomes: number | undefined;
     table: ITable;
     envelopes: Envelopes[];
+    readOnly?: boolean;
 };
 
 export function IncomeList({
@@ -24,6 +25,7 @@ export function IncomeList({
     totalProcessedIncomes,
     table,
     envelopes,
+    readOnly = false,
 }: IncomeListProps) {
     const { t } = useTranslation();
 
@@ -63,15 +65,17 @@ export function IncomeList({
                 />
             )}
             footer={
-                <>
-                    <AddButton onClick={() => setAddFormOpen(true)} />
-                    <IncomeForm
-                        buttonLabel=""
-                        envelopes={envelopes}
-                        externalOpen={addFormOpen}
-                        onExternalClose={() => setAddFormOpen(false)}
-                    />
-                </>
+                readOnly ? undefined : (
+                    <>
+                        <AddButton onClick={() => setAddFormOpen(true)} />
+                        <IncomeForm
+                            buttonLabel=""
+                            envelopes={envelopes}
+                            externalOpen={addFormOpen}
+                            onExternalClose={() => setAddFormOpen(false)}
+                        />
+                    </>
+                )
             }
         />
     );

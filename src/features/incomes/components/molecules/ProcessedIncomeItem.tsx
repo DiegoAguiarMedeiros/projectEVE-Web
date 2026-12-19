@@ -19,15 +19,17 @@ type IncomeItemProps = {
 export function IncomeItem({ income, envelopes, onDelete, hideDivider }: IncomeItemProps) {
     const { t } = useTranslation();
     const { formatDate } = useDateFormat();
-    const { id, description, totalIncomeProcessed, day, month, year, isSplitted, envelopeId } = income;
+    const { id, description, totalIncomeProcessed, day, month, year, isSplitted, envelopeId, isPendingAllocation } = income;
     const [editOpen, setEditOpen] = useState(false);
 
     const targetEnvelope = envelopes.find((e) => e.id === envelopeId);
-    const envelopeLabel = isSplitted
-        ? t('income.table.all')
-        : targetEnvelope?.name
-            ? t(targetEnvelope.name)
-            : t('income.table.one');
+    const envelopeLabel = isPendingAllocation
+        ? t('income.pending_allocation')
+        : isSplitted
+            ? t('income.table.all')
+            : targetEnvelope?.name
+                ? t(targetEnvelope.name)
+                : t('income.table.one');
 
     return (
         <>
@@ -47,8 +49,8 @@ export function IncomeItem({ income, envelopes, onDelete, hideDivider }: IncomeI
                             <Chip
                                 label={envelopeLabel}
                                 size="small"
-                                color="info"
-                                variant="outlined"
+                                color={isPendingAllocation ? "warning" : "info"}
+                                variant={isPendingAllocation ? "filled" : "outlined"}
                                 sx={{ height: 18, fontSize: "0.65rem" }}
                             />
                         </>

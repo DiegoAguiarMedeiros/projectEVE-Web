@@ -1,4 +1,4 @@
-import { Box, Button, FormControl, FormControlLabel, FormLabel, IconButton, InputLabel, MenuItem, Radio, RadioGroup, Select, SelectChangeEvent, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, FormControl, FormControlLabel, FormLabel, IconButton, InputLabel, MenuItem, Radio, RadioGroup, Select, SelectChangeEvent, TextField, Typography } from "@mui/material";
 import { CurrencyInput } from "src/shared/ui/molecules/CurrencyInput";
 import { startTransition, useActionState, useCallback, useEffect, useImperativeHandle, useRef, useState, useTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -54,9 +54,9 @@ export function IncomeForm({ buttonLabel, buttonIcon, data, envelopes, externalO
 
     useEffect(() => {
         if (open) {
-            setEnvelopeId(data ? data.envelopeId ?? "" : "");
+            setEnvelopeId(data ? data.envelopeId ?? (envelopes[0]?.id ?? "") : "");
             setDescription(data ? data.description : "");
-            setIsSplitted(data ? data.isSplitted : true);
+            setIsSplitted(data ? (data.isPendingAllocation ? true : data.isSplitted) : true);
             setTotalIncomeProcessed(data ? String(data.totalIncomeProcessed) : "");
             setDay(data ? String(data.day) : "");
             setMonth(data ? String(data.month) : "");
@@ -65,7 +65,7 @@ export function IncomeForm({ buttonLabel, buttonIcon, data, envelopes, externalO
             setErrorTotalIncomeProcessed(null);
             setError(null);
         }
-    }, [open, data]);
+    }, [open, data, envelopes]);
 
     const queryClient = useQueryClient();
 
@@ -227,6 +227,11 @@ export function IncomeForm({ buttonLabel, buttonIcon, data, envelopes, externalO
                 <Typography variant="h3" noWrap>
                     {t('income.title')}
                 </Typography>
+                {data?.isPendingAllocation && (
+                    <Alert severity="warning" sx={{ width: "100%", mb: 1 }}>
+                        {t('income.pending_allocation_hint')}
+                    </Alert>
+                )}
                 {error && <p>{error.message}</p>}
                 <TextField
                     fullWidth
@@ -283,7 +288,7 @@ export function IncomeForm({ buttonLabel, buttonIcon, data, envelopes, externalO
                             <FormLabel>{t('income.split')}</FormLabel>
                             <Box sx={{ display: 'flex', width: '100%', gap: '8px', mt: 3 }}>
                                 <Button fullWidth variant={!isSplitted ? "outlined" : "contained"} color="primary" onClick={() => { setIsSplitted(true); setEnvelopeId(""); }} >{t('income.yes')}</Button>
-                                <Button fullWidth variant={isSplitted ? "outlined" : "contained"} color="primary" onClick={() => setIsSplitted(false)} >{t('income.no')}</Button>
+                                <Button fullWidth variant={isSplitted ? "outlined" : "contained"} color="primary" onClick={() => { setIsSplitted(false); if (!envelopeId && envelopes[0]) setEnvelopeId(envelopes[0].id); }} >{t('income.no')}</Button>
                             </Box>
                         </FormControl>
                         {!isSplitted && <FormControl fullWidth>

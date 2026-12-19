@@ -112,24 +112,55 @@ const MuiTableCell: Components<Theme>["MuiTableCell"] = {
   },
 };
 
+const floatingSurface = (theme: Theme, shadow?: string) => ({
+  backgroundColor:
+    theme.palette.mode === "dark" ? theme.palette.grey[800] : "#FFFFFF",
+  border: `1px solid ${varAlpha(
+    theme.palette.grey["500Channel"],
+    theme.palette.mode === "dark" ? 0.36 : 0.22
+  )}`,
+  boxShadow: shadow ?? theme.customShadows.dropdown,
+  transition,
+});
+
+const MuiDialog: Components<Theme>["MuiDialog"] = {
+  styleOverrides: {
+    paper: ({ theme }) => ({
+      ...floatingSurface(theme, theme.customShadows.dialog),
+      borderRadius: Number(theme.shape.borderRadius) * 2,
+    }),
+  },
+};
+
+const MuiPopover: Components<Theme>["MuiPopover"] = {
+  styleOverrides: {
+    paper: ({ theme }) => ({
+      ...floatingSurface(theme, theme.customShadows.dropdown),
+      borderRadius: Number(theme.shape.borderRadius) * 1.5,
+      marginTop: theme.spacing(0.5),
+    }),
+  },
+};
+
 const MuiMenu: Components<Theme>["MuiMenu"] = {
   styleOverrides: {
     paper: ({ theme }) => ({
-      backgroundColor:
-        theme.palette.mode === "dark"
-          ? theme.palette.grey[800]
-          : "#FFFFFF",
-      border: `1px solid ${varAlpha(
-        theme.palette.grey["500Channel"],
-        theme.palette.mode === "dark" ? 0.28 : 0.18
-      )}`,
-      boxShadow: theme.customShadows.dropdown,
+      ...floatingSurface(theme, theme.customShadows.dropdown),
       borderRadius: Number(theme.shape.borderRadius) * 1.25,
       marginTop: theme.spacing(0.5),
-      transition,
     }),
     list: ({ theme }) => ({
       padding: theme.spacing(0.75),
+    }),
+  },
+};
+
+const MuiAutocomplete: Components<Theme>["MuiAutocomplete"] = {
+  styleOverrides: {
+    paper: ({ theme }) => ({
+      ...floatingSurface(theme, theme.customShadows.dropdown),
+      borderRadius: Number(theme.shape.borderRadius) * 1.25,
+      marginTop: theme.spacing(0.5),
     }),
   },
 };
@@ -247,8 +278,11 @@ export const components: Components<Theme> = {
   MuiRadio,
   MuiButton,
   MuiBackdrop,
+  MuiDialog,
+  MuiPopover,
   MuiMenu,
   MuiMenuItem,
+  MuiAutocomplete,
   MuiCheckbox,
   MuiTableCell,
   MuiCardHeader,

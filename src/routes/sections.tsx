@@ -27,6 +27,7 @@ function NotFoundRedirect() {
 
 export const HomePage = lazy(() => import("src/features/budget/pages/HomePage"));
 export const EnvelopePage = lazy(() => import("src/features/envelopes/pages/EnvelopePage"));
+export const CardsPage = lazy(() => import("src/features/cards/pages/CardsPage"));
 export const SignInPage = lazy(() => import("src/features/auth/pages/SignInPage"));
 export const IncomesPage = lazy(() => import("src/features/incomes/pages/IncomesPage"));
 export const SettingsPage = lazy(() => import("src/features/settings/pages/SettingsPage"));
@@ -35,6 +36,9 @@ export const CompleteRegistration = lazy(() => import("src/features/settings/pag
 export const Registration = lazy(() => import("src/features/auth/pages/RegistrationPage"));
 export const GoalsPage = lazy(() => import("src/features/goals/pages/GoalsPage"));
 export const DebtsPage = lazy(() => import("src/features/debts/pages/DebtsPage"));
+export const GroupsPage = lazy(() => import("src/features/groups/pages/GroupsPage"));
+export const GroupSharesSettingsPage = lazy(() => import("src/features/groups/pages/GroupSharesSettingsPage"));
+export const GroupMemberSharedPage = lazy(() => import("src/features/groups/pages/GroupMemberSharedPage"));
 export const ReallocationPage = lazy(() => import("src/features/envelopes/pages/ReallocationPage"));
 export const Page404 = lazy(() => import("src/features/error/pages/Page404"));
 export const VerifyEmailPage = lazy(() => import("src/features/auth/pages/VerifyEmailPage"));
@@ -80,10 +84,14 @@ function buildLangRoutes(lang: SupportedLang) {
           children: [
             { element: <HomePage />, index: true },
             { path: s.envelopes, element: <EnvelopePage /> },
+            { path: s.cards, element: <CardsPage /> },
             { path: s.reallocation, element: <ReallocationPage /> },
             { path: s.incomes, element: <IncomesPage /> },
             { path: s.goals, element: <GoalsPage /> },
             { path: s.debts, element: <DebtsPage /> },
+            { path: s.groups, element: <GroupsPage /> },
+            { path: `${s.groups}/:groupId/compartilhamentos`, element: <GroupSharesSettingsPage /> },
+            { path: `${s.groups}/:groupId/:memberUserId`, element: <GroupMemberSharedPage /> },
             { path: s.settings, element: <SettingsPage /> },
             { path: s.profile, element: <ProfilePage /> },
           ],

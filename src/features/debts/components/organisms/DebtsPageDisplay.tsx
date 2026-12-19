@@ -12,15 +12,16 @@ type DebtsPageDisplayProps = {
     debtSummary: DebtSummary | undefined;
     envelopes: Envelopes[];
     table: ITable;
+    readOnly?: boolean;
 };
 
-export function DebtsPageDisplay({ debts, debtSummary, envelopes, table }: DebtsPageDisplayProps) {
+export function DebtsPageDisplay({ debts, debtSummary, envelopes, table, readOnly = false }: DebtsPageDisplayProps) {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
     if (isMobile) {
-        return <DebtPageList debts={debts} debtSummary={debtSummary} table={table} envelopes={envelopes} />;
+        return <DebtPageList debts={debts} debtSummary={debtSummary} table={table} envelopes={envelopes} readOnly={readOnly} />;
     }
 
-    return <DebtPageTable debts={debts} debtSummary={debtSummary} envelopes={envelopes} table={table} />;
+    return <DebtPageTable debts={debts} debtSummary={debtSummary} envelopes={envelopes} table={table} readOnly={readOnly} />;
 }

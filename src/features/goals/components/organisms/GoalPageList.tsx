@@ -20,13 +20,16 @@ type GoalPageListProps = {
     goals: Pagination<Goals> | undefined;
     table: ITable;
     goalsEnvelope: Envelopes;
+    readOnly?: boolean;
+    cumulativeTotalOverride?: number;
 };
 
-export function GoalPageList({ goals, table, goalsEnvelope }: GoalPageListProps) {
+export function GoalPageList({ goals, table, goalsEnvelope, readOnly = false, cumulativeTotalOverride }: GoalPageListProps) {
     const { t } = useTranslation();
     const { symbol } = useCurrency();
     const { month, year } = SelectedMonthYearStore();
-    const cumulativeTotal = useEffectiveGoalsCumulative(year, month);
+    const ownCumulativeTotal = useEffectiveGoalsCumulative(year, month);
+    const cumulativeTotal = cumulativeTotalOverride ?? ownCumulativeTotal;
     const [addFormOpen, setAddFormOpen] = useState(false);
     const [allItems, setAllItems] = useState<Goals[]>([]);
 
@@ -87,15 +90,17 @@ export function GoalPageList({ goals, table, goalsEnvelope }: GoalPageListProps)
                 />
             )}
             footer={
-                <>
-                    <AddButton onClick={() => setAddFormOpen(true)} />
-                    <GoalsForm
-                        buttonLabel=""
-                        envelope={goalsEnvelope}
-                        externalOpen={addFormOpen}
-                        onExternalClose={() => setAddFormOpen(false)}
-                    />
-                </>
+                readOnly ? undefined : (
+                    <>
+                        <AddButton onClick={() => setAddFormOpen(true)} />
+                        <GoalsForm
+                            buttonLabel=""
+                            envelope={goalsEnvelope}
+                            externalOpen={addFormOpen}
+                            onExternalClose={() => setAddFormOpen(false)}
+                        />
+                    </>
+                )
             }
         />
     );

@@ -1,10 +1,12 @@
 export type RouteKey =
   | 'home'
   | 'envelopes'
+  | 'cards'
   | 'reallocation'
   | 'incomes'
   | 'goals'
   | 'debts'
+  | 'groups'
   | 'settings'
   | 'profile'
   | 'completeRegistration'
@@ -25,10 +27,12 @@ export const ROUTE_SEGMENTS: Record<SupportedLang, Record<RouteKey, string>> = {
   'pt-BR': {
     home: '',
     envelopes: 'envelopes',
+    cards: 'cartoes',
     reallocation: 'transferencia',
     incomes: 'renda',
     goals: 'metas',
     debts: 'dividas',
+    groups: 'grupos',
     settings: 'configuracoes',
     profile: 'perfil',
     completeRegistration: 'completar-cadastro',
@@ -42,10 +46,12 @@ export const ROUTE_SEGMENTS: Record<SupportedLang, Record<RouteKey, string>> = {
   en: {
     home: '',
     envelopes: 'envelopes',
+    cards: 'cards',
     reallocation: 'reallocation',
     incomes: 'income',
     goals: 'goals',
     debts: 'debts',
+    groups: 'groups',
     settings: 'settings',
     profile: 'profile',
     completeRegistration: 'complete-registration',
@@ -59,10 +65,12 @@ export const ROUTE_SEGMENTS: Record<SupportedLang, Record<RouteKey, string>> = {
   es: {
     home: '',
     envelopes: 'sobres',
+    cards: 'tarjetas',
     reallocation: 'transferencia',
     incomes: 'ingresos',
     goals: 'metas',
     debts: 'deudas',
+    groups: 'grupos',
     settings: 'configuracion',
     profile: 'perfil',
     completeRegistration: 'completar-registro',

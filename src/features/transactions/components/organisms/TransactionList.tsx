@@ -24,10 +24,12 @@ import {
     EditOutlined,
     KeyboardArrowDown,
     KeyboardArrowUp,
+    Share,
 } from "@mui/icons-material";
 import { alpha } from "@mui/material/styles";
 import { TransactionForm } from "src/features/transactions/components/organisms/TransactionForm";
 import { QuickEntryDialog } from "src/features/transactions/components/organisms/QuickEntryDialog";
+import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import {
     TransactionEntry,
     Transactions,
@@ -71,6 +73,8 @@ type TransactionItemProps = {
     allEnvelopes?: Envelopes[];
     supportsEntries: boolean;
     hideDivider: boolean;
+    readOnly?: boolean;
+    showEnvelope?: boolean;
 };
 
 function TransactionItem({
@@ -84,10 +88,13 @@ function TransactionItem({
     allEnvelopes,
     supportsEntries,
     hideDivider,
+    readOnly = false,
+    showEnvelope = false,
 }: TransactionItemProps) {
     const { t } = useTranslation();
     const { formatDate } = useDateFormat();
     const [editOpen, setEditOpen] = useState(false);
+    const [shareOpen, setShareOpen] = useState(false);
     const [expanded, setExpanded] = useState(false);
     const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     const [editingEntry, setEditingEntry] = useState<TransactionEntry | null>(null);
@@ -225,6 +232,26 @@ function TransactionItem({
                                         ))}
                                     </Stack>
                                 )}
+                                {showEnvelope && (() => {
+                                    const rowEnv = allEnvelopes?.find((e) => e.id === transaction.envelopeId);
+                                    if (!rowEnv) return null;
+                                    const envColor = rowEnv.color;
+                                    return (
+                                        <Chip
+                                            label={t(rowEnv.name)}
+                                            size="small"
+                                            variant="outlined"
+                                            sx={{
+                                                height: 18,
+                                                fontSize: "0.65rem",
+                                                fontWeight: 600,
+                                                borderColor: envColor || undefined,
+                                                color: envColor || undefined,
+                                                bgcolor: envColor ? alpha(envColor, 0.1) : undefined,
+                                            }}
+                                        />
+                                    );
+                                })()}
                                 <Chip
                                     label={
                                         supportsEntries && isPartiallyPaid
@@ -234,11 +261,11 @@ function TransactionItem({
                                     size="small"
                                     variant="outlined"
                                     color={supportsEntries && isPartiallyPaid ? "info" : chipColor}
-                                    onClick={isReallocation ? undefined : handleToggle}
+                                    onClick={readOnly || isReallocation ? undefined : handleToggle}
                                     sx={{
                                         height: 18,
                                         fontSize: "0.65rem",
-                                        cursor: isReallocation ? "default" : "pointer",
+                                        cursor: readOnly || isReallocation ? "default" : "pointer",
                                     }}
                                 />
                             </>
@@ -260,31 +287,38 @@ function TransactionItem({
                                     ))}
                             </Stack>
                         ),
-                        menuActions: [
-                            ...(supportsEntries && !isReallocation
-                                ? [
-                                      {
-                                          label: t("common.add"),
-                                          icon: <Add fontSize="small" />,
-                                          onClick: () => {
-                                              setEditingEntry(null);
-                                              setQuickEntryOpen(true);
-                                          },
-                                      },
-                                  ]
-                                : []),
-                            {
-                                label: t("common.edit"),
-                                icon: <Edit fontSize="small" />,
-                                onClick: () => setEditOpen(true),
-                            },
-                            {
-                                label: t("common.delete"),
-                                icon: <Delete fontSize="small" />,
-                                onClick: () => onDelete(transaction.id),
-                                color: "error" as const,
-                            },
-                        ],
+                        menuActions: readOnly
+                            ? undefined
+                            : [
+                                  ...(supportsEntries && !isReallocation
+                                      ? [
+                                            {
+                                                label: t("common.add"),
+                                                icon: <Add fontSize="small" />,
+                                                onClick: () => {
+                                                    setEditingEntry(null);
+                                                    setQuickEntryOpen(true);
+                                                },
+                                            },
+                                        ]
+                                      : []),
+                                  {
+                                      label: t("groups.share.action"),
+                                      icon: <Share fontSize="small" />,
+                                      onClick: () => setShareOpen(true),
+                                  },
+                                  {
+                                      label: t("common.edit"),
+                                      icon: <Edit fontSize="small" />,
+                                      onClick: () => setEditOpen(true),
+                                  },
+                                  {
+                                      label: t("common.delete"),
+                                      icon: <Delete fontSize="small" />,
+                                      onClick: () => onDelete(transaction.id),
+                                      color: "error" as const,
+                                  },
+                              ],
                     }}
                 />
             </Box>
@@ -436,6 +470,14 @@ function TransactionItem({
                 onExternalClose={() => setEditOpen(false)}
             />
 
+            <ShareWithGroupModal
+                open={shareOpen}
+                onClose={() => setShareOpen(false)}
+                resourceType="transaction"
+                resourceId={transaction.id}
+                resourceLabel={translatedDesc}
+            />
+
             {supportsEntries && (
                 <QuickEntryDialog
                     open={quickEntryOpen}
@@ -459,6 +501,8 @@ type TransactionListProps = {
     allEnvelopes?: Envelopes[];
     typeFilter?: string;
     onTypeFilterChange?: (type: string) => void;
+    readOnly?: boolean;
+    showEnvelope?: boolean;
 };
 
 export function TransactionList({
@@ -468,6 +512,8 @@ export function TransactionList({
     allEnvelopes,
     typeFilter = "both",
     onTypeFilterChange,
+    readOnly = false,
+    showEnvelope = false,
 }: TransactionListProps) {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -540,15 +586,18 @@ export function TransactionList({
                             onUpdateEntryStatus={handleUpdateEntryStatus}
                             onDeleteEntry={handleDeleteEntry}
                             getTranslatedDescription={getTranslatedDescription}
-                            envelopeId={envelopeId}
+                            envelopeId={item.envelopeId || envelopeId}
                             allEnvelopes={allEnvelopes}
                             supportsEntries={supportsEntries}
                             hideDivider={hideDivider}
+                            readOnly={readOnly}
+                            showEnvelope={showEnvelope}
                         />
                     )}
                 />
             )}
             footer={
+                readOnly ? undefined : (
                 <>
                     <Portal>
                         <SpeedDial
@@ -605,6 +654,7 @@ export function TransactionList({
                         onExternalClose={() => setAddFormOpen(false)}
                     />
                 </>
+                )
             }
         />
     );

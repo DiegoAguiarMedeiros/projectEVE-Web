@@ -22,9 +22,10 @@ type DebtPageListProps = {
     debtSummary: DebtSummary | undefined;
     table: ITable;
     envelopes: Envelopes[];
+    readOnly?: boolean;
 };
 
-export function DebtPageList({ debts, debtSummary, table, envelopes }: DebtPageListProps) {
+export function DebtPageList({ debts, debtSummary, table, envelopes, readOnly = false }: DebtPageListProps) {
     const { t } = useTranslation();
     const { symbol } = useCurrency();
     const { month: selectedMonth, year: selectedYear } = SelectedMonthYearStore();
@@ -102,15 +103,17 @@ export function DebtPageList({ debts, debtSummary, table, envelopes }: DebtPageL
                 />
             )}
             footer={
-                <>
-                    <AddButton onClick={() => setAddFormOpen(true)} />
-                    <DebtForm
-                        buttonLabel=""
-                        envelopes={envelopes}
-                        externalOpen={addFormOpen}
-                        onExternalClose={() => setAddFormOpen(false)}
-                    />
-                </>
+                readOnly ? undefined : (
+                    <>
+                        <AddButton onClick={() => setAddFormOpen(true)} />
+                        <DebtForm
+                            buttonLabel=""
+                            envelopes={envelopes}
+                            externalOpen={addFormOpen}
+                            onExternalClose={() => setAddFormOpen(false)}
+                        />
+                    </>
+                )
             }
         />
     );

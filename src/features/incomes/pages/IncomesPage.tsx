@@ -1,5 +1,6 @@
 import ConfigSkeleton from "src/shared/ui/atoms/skeleton/ConfigSkeleton";
 import { CONFIG } from "src/config-global";
+import { useListEnvelopes } from "src/features/envelopes/api/useListEnvelopes";
 import { useListEnvelopesWithAmount } from "src/features/envelopes/api/useListEnvelopesWithAmount";
 import { useProcessedIncomes } from "src/features/incomes/api/useProcessedIncomes";
 import { useTotalProcessedIncomes } from "src/features/incomes/api/useTotalProcessedIncomes";
@@ -15,8 +16,10 @@ export default function Page() {
   const table = useTable();
 
   const { month, year } = SelectedMonthYearStore();
-  const { data: envelopes, isLoading: envelopesIsLoading, error: envelopesError } = useListEnvelopesWithAmount(year, month);
-  const { data: processedIncomes, isLoading: processedIncomesIsLoading, error: processedIncomesError } = useProcessedIncomes(year, month, table);
+  const { data: envelopesWithAmount, isLoading: envelopesIsLoading } = useListEnvelopesWithAmount(year, month);
+  const { data: allEnvelopes } = useListEnvelopes();
+  const envelopes = envelopesWithAmount && envelopesWithAmount.length > 0 ? envelopesWithAmount : allEnvelopes;
+  const { data: processedIncomes, isLoading: processedIncomesIsLoading } = useProcessedIncomes(year, month, table);
   const { data: totalProcessedIncomes } = useTotalProcessedIncomes(year, month);
 
   if (envelopesIsLoading || processedIncomesIsLoading) {

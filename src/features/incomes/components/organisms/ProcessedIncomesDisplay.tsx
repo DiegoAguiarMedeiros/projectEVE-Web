@@ -12,6 +12,7 @@ type IncomesDisplayProps = {
     totalProcessedIncomes: number | undefined;
     table: ITable;
     envelopes: Envelopes[];
+    readOnly?: boolean;
 };
 
 export function IncomesDisplay({
@@ -19,6 +20,7 @@ export function IncomesDisplay({
     totalProcessedIncomes,
     table,
     envelopes,
+    readOnly = false,
 }: IncomesDisplayProps) {
     const isMobile = useMediaQuery((theme) => theme.breakpoints.down("md"));
 
@@ -29,6 +31,7 @@ export function IncomesDisplay({
                 totalProcessedIncomes={totalProcessedIncomes}
                 table={table}
                 envelopes={envelopes}
+                readOnly={readOnly}
             />
         );
     }
@@ -39,6 +42,7 @@ export function IncomesDisplay({
             totalProcessedIncomes={totalProcessedIncomes}
             table={table}
             envelopes={envelopes}
+            readOnly={readOnly}
         />
     );
 }

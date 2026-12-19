@@ -11,7 +11,7 @@ import { Iconify } from "src/shared/ui/atoms/iconify";
 
 type TableToolbarProps = {
   numSelected: number;
-  form: React.ReactElement;
+  form?: React.ReactElement;
   typeFilter?: string;
   onTypeFilterChange?: (type: string) => void;
   onDeleteSelected?: () => void;

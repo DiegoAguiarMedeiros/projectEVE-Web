@@ -23,6 +23,7 @@ import { TableToolbar } from "src/shared/ui/organisms/table/TableToolbar";
 import SkeletonLoading from "src/shared/ui/atoms/skeleton/SkeletonLoading";
 import { GoalsForm } from "src/features/goals/components/organisms/GoalForm";
 import { GoalEvolutionModal } from "src/features/goals/components/organisms/GoalEvolutionModal";
+import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import { useDeleteGoals } from "src/features/goals/api/useDeleteGoals";
 import { useDeleteAllGoals } from "src/features/goals/api/useDeleteAllGoals";
 import { useTranslation } from "react-i18next";
@@ -40,15 +41,19 @@ type GoalPageTableProps = {
     goals: Pagination<Goals> | undefined;
     goalsEnvelope: Envelopes;
     table: ITable;
+    readOnly?: boolean;
+    cumulativeTotalOverride?: number;
 };
 
-export function GoalPageTable({ goals, goalsEnvelope, table }: GoalPageTableProps) {
+export function GoalPageTable({ goals, goalsEnvelope, table, readOnly = false, cumulativeTotalOverride }: GoalPageTableProps) {
     const { t, i18n } = useTranslation();
     const { symbol } = useCurrency();
     const { month, year } = SelectedMonthYearStore();
-    const cumulativeTotal = useEffectiveGoalsCumulative(year, month);
+    const ownCumulativeTotal = useEffectiveGoalsCumulative(year, month);
+    const cumulativeTotal = cumulativeTotalOverride ?? ownCumulativeTotal;
 
     const [evolutionGoal, setEvolutionGoal] = useState<Goals | null>(null);
+    const [sharingGoal, setSharingGoal] = useState<Goals | null>(null);
 
     const deleteGoalMutation = useDeleteGoals();
     const deleteAllGoalsMutation = useDeleteAllGoals();
@@ -81,12 +86,22 @@ export function GoalPageTable({ goals, goalsEnvelope, table }: GoalPageTableProp
                     `${percentage}%`,
                     formatGoalDeadline(t, row.deadline, row.monthYear),
                 ]}
+                readOnly={readOnly}
                 extraActions={
-                    <Tooltip title={t("goals_page.actions.view_evolution")}>
-                        <IconButton size="small" onClick={(e) => { e.stopPropagation(); setEvolutionGoal(row); }}>
-                            <Iconify icon="solar:chart-2-bold" />
-                        </IconButton>
-                    </Tooltip>
+                    <>
+                        {!readOnly && (
+                            <Tooltip title={t("groups.share.action")}>
+                                <IconButton size="small" onClick={(e) => { e.stopPropagation(); setSharingGoal(row); }}>
+                                    <Iconify icon="solar:share-bold" />
+                                </IconButton>
+                            </Tooltip>
+                        )}
+                        <Tooltip title={t("goals_page.actions.view_evolution")}>
+                            <IconButton size="small" onClick={(e) => { e.stopPropagation(); setEvolutionGoal(row); }}>
+                                <Iconify icon="solar:chart-2-bold" />
+                            </IconButton>
+                        </Tooltip>
+                    </>
                 }
                 form={
                     <GoalsForm
@@ -133,11 +148,13 @@ export function GoalPageTable({ goals, goalsEnvelope, table }: GoalPageTableProp
             </Grid>
 
             <Card sx={{ width: "100%", flex: 1, minHeight: 0, display: "flex", flexDirection: "column", border: `1px solid var(--layout-nav-border-color)`, borderRadius: 0 }}>
-                <TableToolbar
-                    numSelected={table.selected.length}
-                    form={<GoalsForm envelope={goalsEnvelope} buttonLabel={t("common.add")} />}
-                    onDeleteSelected={handleDeleteSelected}
-                />
+                {!readOnly && (
+                    <TableToolbar
+                        numSelected={table.selected.length}
+                        form={<GoalsForm envelope={goalsEnvelope} buttonLabel={t("common.add")} />}
+                        onDeleteSelected={handleDeleteSelected}
+                    />
+                )}
 
                 <TableContainer sx={{ overflow: "auto", flex: 1, minHeight: 0 }}>
                     <Table sx={{ minWidth: 800 }}>
@@ -148,6 +165,7 @@ export function GoalPageTable({ goals, goalsEnvelope, table }: GoalPageTableProp
                                 rowCount={goals.data.length}
                                 numSelected={table.selected.length}
                                 onSort={table.onSort}
+                                hideCheckbox={readOnly}
                                 onSelectAllRows={(checked) =>
                                     table.onSelectAllRows(
                                         checked,
@@ -205,6 +223,13 @@ export function GoalPageTable({ goals, goalsEnvelope, table }: GoalPageTableProp
                     onClose={() => setEvolutionGoal(null)}
                 />
             )}
+            <ShareWithGroupModal
+                open={Boolean(sharingGoal)}
+                onClose={() => setSharingGoal(null)}
+                resourceType="goal"
+                resourceId={sharingGoal?.id}
+                resourceLabel={sharingGoal?.description}
+            />
         </Box>
     );
 }

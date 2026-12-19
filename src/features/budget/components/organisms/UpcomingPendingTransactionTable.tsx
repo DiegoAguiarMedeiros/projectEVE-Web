@@ -57,9 +57,10 @@ type Props = CardProps & {
   table: ITable;
   onMarkAsPaid: (transaction: Transactions, paymentMethod: PaymentMethod, creditCardId?: string) => void;
   creditCards: CreditCards[];
+  readOnly?: boolean;
 };
 
-export function UpcomingPendingTransactionsTable({ title, subheader, envelopes, transactions, table, onMarkAsPaid, creditCards, ...other }: Props) {
+export function UpcomingPendingTransactionsTable({ title, subheader, envelopes, transactions, table, onMarkAsPaid, creditCards, readOnly = false, ...other }: Props) {
   const { t, i18n } = useTranslation();
   const { formatDate } = useDateFormat();
 
@@ -166,7 +167,7 @@ export function UpcomingPendingTransactionsTable({ title, subheader, envelopes, 
                     </TableCell>
                     <TableCell>{formatDate(row.date)}</TableCell>
                     <TableCell align="right">
-                      {row.status !== "transaction.status.completed" && (
+                      {!readOnly && row.status !== "transaction.status.completed" && (
                         <Button
                           size="small"
                           variant="contained"

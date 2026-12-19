@@ -19,6 +19,14 @@ export const listTransactions = (params?: GetAllParams) =>
 export const listTransactionsByEnvelope = (envelopeId: string, year: number, month: number, params?: GetAllParams) =>
   api.get<Pagination<Transactions>>(`/transactions/envelope/${year}/${month}/${envelopeId}`, { params });
 
+export const listTransactionsByCard = (cardId: string, year: number, month: number, params?: GetAllParams) =>
+  api.get<Pagination<Transactions>>(`/transactions/card/${year}/${month}/${cardId}`, { params });
+
+export type CardsMonthlySummary = Record<string, { total: number; count: number }>;
+
+export const getCardsMonthlySummary = (year: number, month: number) =>
+  api.get<CardsMonthlySummary>(`/transactions/cards-summary/${year}/${month}`);
+
 export const getTransactions = (id: string) =>
   api.get<Transactions>(`/transactions/${id}`);
 

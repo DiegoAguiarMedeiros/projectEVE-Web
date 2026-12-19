@@ -21,6 +21,7 @@ type UpcomingPendingTransactionsDisplayProps = {
     envelopes: Envelopes[];
     transactions: Pagination<Transactions> | undefined;
     table: ITable;
+    readOnly?: boolean;
 };
 
 export function UpcomingPendingTransactionsDisplay({
@@ -29,6 +30,7 @@ export function UpcomingPendingTransactionsDisplay({
     envelopes,
     transactions,
     table,
+    readOnly = false,
 }: UpcomingPendingTransactionsDisplayProps) {
     const { t } = useTranslation();
     const { enqueueSnackbar } = useSnackbar();
@@ -85,8 +87,8 @@ export function UpcomingPendingTransactionsDisplay({
                 transactions={transactions}
                 envelopes={envelopes}
                 table={table}
-                onMarkAsPaid={handleMarkAsPaid}
-                onDelete={handleDelete}
+                onMarkAsPaid={readOnly ? () => {} : handleMarkAsPaid}
+                onDelete={readOnly ? () => {} : handleDelete}
                 creditCards={creditCards}
             />
         );
@@ -101,6 +103,7 @@ export function UpcomingPendingTransactionsDisplay({
             table={table}
             onMarkAsPaid={handleMarkAsPaid}
             creditCards={creditCards}
+            readOnly={readOnly}
         />
     );
 }

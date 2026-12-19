@@ -1,8 +1,9 @@
 import { formatPaymentMethodLabel } from "src/utils/paymentMethod";
 import { useState } from "react";
-import { ArrowUpward, Delete, Edit } from "@mui/icons-material";
+import { ArrowUpward, Delete, Edit, Share } from "@mui/icons-material";
 import { Chip, Typography } from "@mui/material";
 import { FixedExpenseForm } from "src/features/settings/components/organisms/FixedExpenseForm";
+import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import { FixedExpenses } from "src/types/FixedExpenses";
 import { Envelopes } from "src/types/Envelopes";
 import { useTranslation } from "react-i18next";
@@ -20,6 +21,7 @@ export function FixedExpenseItem({ fixedExpense, envelopes, onDelete, hideDivide
     const { t } = useTranslation();
     const { id, description, envelopeId, amount, paymentDay, paymentMethod, creditCardName } = fixedExpense;
     const [editOpen, setEditOpen] = useState(false);
+    const [shareOpen, setShareOpen] = useState(false);
 
     const envelopeName = envelopes.find(e => e.id === envelopeId)?.name || "";
     const paymentLabel =
@@ -66,6 +68,11 @@ export function FixedExpenseItem({ fixedExpense, envelopes, onDelete, hideDivide
                     ),
                     menuActions: [
                         {
+                            label: t("groups.share.action"),
+                            icon: <Share fontSize="small" />,
+                            onClick: () => setShareOpen(true),
+                        },
+                        {
                             label: t("common.edit"),
                             icon: <Edit fontSize="small" />,
                             onClick: () => setEditOpen(true),
@@ -85,6 +92,13 @@ export function FixedExpenseItem({ fixedExpense, envelopes, onDelete, hideDivide
                 envelopes={envelopes}
                 externalOpen={editOpen}
                 onExternalClose={() => setEditOpen(false)}
+            />
+            <ShareWithGroupModal
+                open={shareOpen}
+                onClose={() => setShareOpen(false)}
+                resourceType="fixed_expense"
+                resourceId={id}
+                resourceLabel={description}
             />
         </>
     );

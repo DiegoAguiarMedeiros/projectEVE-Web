@@ -10,15 +10,17 @@ type GoalsPageDisplayProps = {
     goals: Pagination<Goals> | undefined;
     goalsEnvelope: Envelopes;
     table: ITable;
+    readOnly?: boolean;
+    cumulativeTotalOverride?: number;
 };
 
-export function GoalsPageDisplay({ goals, goalsEnvelope, table }: GoalsPageDisplayProps) {
+export function GoalsPageDisplay({ goals, goalsEnvelope, table, readOnly = false, cumulativeTotalOverride }: GoalsPageDisplayProps) {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
     if (isMobile) {
-        return <GoalPageList goals={goals} table={table} goalsEnvelope={goalsEnvelope} />;
+        return <GoalPageList goals={goals} table={table} goalsEnvelope={goalsEnvelope} readOnly={readOnly} cumulativeTotalOverride={cumulativeTotalOverride} />;
     }
 
-    return <GoalPageTable goals={goals} goalsEnvelope={goalsEnvelope} table={table} />;
+    return <GoalPageTable goals={goals} goalsEnvelope={goalsEnvelope} table={table} readOnly={readOnly} cumulativeTotalOverride={cumulativeTotalOverride} />;
 }

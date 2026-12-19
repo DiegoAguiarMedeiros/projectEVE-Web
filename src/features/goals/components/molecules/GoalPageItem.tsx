@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Chip, Typography } from "@mui/material";
-import { Delete, Edit, Savings, ShowChart } from "@mui/icons-material";
+import { Delete, Edit, Savings, Share, ShowChart } from "@mui/icons-material";
 import { GoalsForm } from "src/features/goals/components/organisms/GoalForm";
 import { GoalEvolutionModal } from "src/features/goals/components/organisms/GoalEvolutionModal";
+import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import { Goals } from "src/types/Goals";
 import { Envelopes } from "src/types/Envelopes";
 import { useTranslation } from "react-i18next";
@@ -27,6 +28,7 @@ export function GoalPageItem({ goal, goalsEnvelope, onDelete, hideDivider }: Goa
 
     const [editOpen, setEditOpen] = useState(false);
     const [evolutionOpen, setEvolutionOpen] = useState(false);
+    const [shareOpen, setShareOpen] = useState(false);
 
     const saved = cumulativeTotal * (Number(goal.percentage) / 100);
     const progress = Number(amountTotal) > 0
@@ -64,6 +66,11 @@ export function GoalPageItem({ goal, goalsEnvelope, onDelete, hideDivider }: Goa
                     ),
                     menuActions: [
                         {
+                            label: t("groups.share.action"),
+                            icon: <Share fontSize="small" />,
+                            onClick: () => setShareOpen(true),
+                        },
+                        {
                             label: t("common.edit"),
                             icon: <Edit fontSize="small" />,
                             onClick: () => setEditOpen(true),
@@ -94,6 +101,13 @@ export function GoalPageItem({ goal, goalsEnvelope, onDelete, hideDivider }: Goa
                 goalsEnvelope={goalsEnvelope}
                 open={evolutionOpen}
                 onClose={() => setEvolutionOpen(false)}
+            />
+            <ShareWithGroupModal
+                open={shareOpen}
+                onClose={() => setShareOpen(false)}
+                resourceType="goal"
+                resourceId={id}
+                resourceLabel={description}
             />
         </>
     );

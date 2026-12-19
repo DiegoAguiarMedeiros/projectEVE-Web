@@ -1,6 +1,6 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { formatPaymentMethodLabel } from "src/utils/paymentMethod";
-import { Card, Chip, TableContainer, Table, TableBody, TablePagination, TableRow, TableCell } from "@mui/material";
+import { Card, Chip, IconButton, TableContainer, Table, TableBody, TablePagination, TableRow, TableCell, Tooltip } from "@mui/material";
 import SkeletonLoading from "src/shared/ui/atoms/skeleton/SkeletonLoading";
 import { ITable } from "src/shared/hooks/useTable";
 import { TableNoData } from "src/shared/ui/organisms/table/TableNoData";
@@ -9,6 +9,7 @@ import { Iconify } from "src/shared/ui/atoms/iconify";
 import { CustomTableHead } from "src/shared/ui/organisms/table/TableHead";
 import { TableToolbar } from "src/shared/ui/organisms/table/TableToolbar";
 import { FixedExpenseForm } from "src/features/settings/components/organisms/FixedExpenseForm";
+import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import { Envelopes } from "src/types/Envelopes";
 import { FixedExpenses } from "src/types/FixedExpenses";
 import { Pagination } from "src/types/Pagination";
@@ -26,6 +27,7 @@ type FixedExpenseTableProps = {
 }
 export function FixedExpenseTable({ envelopes, fixedExpenses, table }: FixedExpenseTableProps) {
     const { t, i18n } = useTranslation();
+    const [sharingFixedExpense, setSharingFixedExpense] = useState<FixedExpenses | null>(null);
 
 
     const deleteFixedExpenseMutation = useDeleteFixedExpenses();
@@ -72,6 +74,19 @@ export function FixedExpenseTable({ envelopes, fixedExpenses, table }: FixedExpe
                     sx={{ height: 22, fontSize: "0.75rem" }}
                 />,
                 paymentDay]}
+            extraActions={
+                <Tooltip title={t("groups.share.action")}>
+                    <IconButton
+                        size="small"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setSharingFixedExpense(row);
+                        }}
+                    >
+                        <Iconify icon="solar:share-bold" />
+                    </IconButton>
+                </Tooltip>
+            }
             form={<FixedExpenseForm
                 key={id}
                 envelopes={envelopes ?? []}
@@ -142,6 +157,14 @@ export function FixedExpenseTable({ envelopes, fixedExpenses, table }: FixedExpe
                 onRowsPerPageChange={table.onChangeRowsPerPage}
                 sx={{ borderTop: (theme) => `1px solid ${theme.palette.divider}` }}
             /> : <></>}
+
+            <ShareWithGroupModal
+                open={Boolean(sharingFixedExpense)}
+                onClose={() => setSharingFixedExpense(null)}
+                resourceType="fixed_expense"
+                resourceId={sharingFixedExpense?.id}
+                resourceLabel={sharingFixedExpense?.description}
+            />
         </Card>
     )
 }

@@ -34,6 +34,7 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
     const [type, setType] = useState<CardType>(data?.type ?? "Credit");
     const [closingDay, setClosingDay] = useState<string>(data?.closingDay ? String(data.closingDay) : "");
     const [dueDay, setDueDay] = useState<string>(data?.dueDay ? String(data.dueDay) : "");
+    const [color, setColor] = useState<string>(data?.color || "#1A4D8F");
     const [errorName, setErrorName] = useState<string | null>(null);
     const [erroFlag, setErroFlag] = useState<string | null>(null);
     const [errorClosingDay, setErrorClosingDay] = useState<string | null>(null);
@@ -48,6 +49,7 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
             setType(data?.type ?? "Credit");
             setClosingDay(data?.closingDay ? String(data.closingDay) : "");
             setDueDay(data?.dueDay ? String(data.dueDay) : "");
+            setColor(data?.color || "#1A4D8F");
             setErrorName(null);
             setErroFlag(null);
             setErrorClosingDay(null);
@@ -62,6 +64,7 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
         setType("Credit");
         setClosingDay("");
         setDueDay("");
+        setColor("#1A4D8F");
         setErrorName(null);
         setErroFlag(null);
         setErrorClosingDay(null);
@@ -91,6 +94,7 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
                     type: creditCards.type,
                     closingDay: creditCards.closingDay,
                     dueDay: creditCards.dueDay,
+                    color: creditCards.color,
                     active: data.active!,
                     userId: data.userId!,
                 });
@@ -101,6 +105,7 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
                     type: creditCards.type,
                     closingDay: creditCards.closingDay,
                     dueDay: creditCards.dueDay,
+                    color: creditCards.color,
                 });
             }
 
@@ -142,6 +147,7 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
                 type,
                 closingDay: supportsCredit && closingDay.trim() ? Number(closingDay) : null,
                 dueDay: supportsCredit && dueDay.trim() ? Number(dueDay) : null,
+                color,
             });
         }
     };
@@ -275,6 +281,21 @@ export function CreditCardForm({ buttonLabel, buttonIcon, data, externalOpen, on
                         />
                     </Stack>
                 )}
+                <Box sx={{ width: "100%", display: "flex", flexDirection: "column", gap: 1, mt: 0.5 }}>
+                    <Typography variant="subtitle2">{t('settings.envelope.color')}</Typography>
+                    <input
+                        type="color"
+                        value={color}
+                        onChange={(e) => setColor(e.target.value)}
+                        style={{
+                            width: "60px",
+                            height: "40px",
+                            border: "2px solid #ccc",
+                            borderRadius: "8px",
+                            cursor: "pointer",
+                        }}
+                    />
+                </Box>
             </Box >
         </TransitionsModal>
     );

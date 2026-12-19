@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Chip, Typography } from "@mui/material";
-import { AccountBalance, Delete, Edit, ListAlt, ShowChart } from "@mui/icons-material";
+import { AccountBalance, Delete, Edit, ListAlt, Share, ShowChart } from "@mui/icons-material";
 import { DebtForm } from "src/features/debts/components/organisms/DebtForm";
 import { DebtInstallmentsModal } from "src/features/debts/components/organisms/DebtInstallmentsModal";
 import { DebtEvolutionModal } from "src/features/debts/components/organisms/DebtEvolutionModal";
+import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import { Debts } from "src/types/Debts";
 import { Envelopes } from "src/types/Envelopes";
 import { useTranslation } from "react-i18next";
@@ -28,6 +29,7 @@ export function DebtPageItem({ debt, envelopes, onDelete, hideDivider }: DebtPag
     const [editOpen, setEditOpen] = useState(false);
     const [installmentsOpen, setInstallmentsOpen] = useState(false);
     const [evolutionOpen, setEvolutionOpen] = useState(false);
+    const [shareOpen, setShareOpen] = useState(false);
 
     const realPaid = Number(installmentsPaid);
     const total = Number(installmentsTotal);
@@ -63,6 +65,11 @@ export function DebtPageItem({ debt, envelopes, onDelete, hideDivider }: DebtPag
                         </Typography>
                     ),
                     menuActions: [
+                        {
+                            label: t("groups.share.action"),
+                            icon: <Share fontSize="small" />,
+                            onClick: () => setShareOpen(true),
+                        },
                         {
                             label: t("common.edit"),
                             icon: <Edit fontSize="small" />,
@@ -103,6 +110,13 @@ export function DebtPageItem({ debt, envelopes, onDelete, hideDivider }: DebtPag
                 debt={debt}
                 open={evolutionOpen}
                 onClose={() => setEvolutionOpen(false)}
+            />
+            <ShareWithGroupModal
+                open={shareOpen}
+                onClose={() => setShareOpen(false)}
+                resourceType="debt"
+                resourceId={id}
+                resourceLabel={description}
             />
         </>
     );

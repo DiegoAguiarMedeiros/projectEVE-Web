@@ -1,5 +1,5 @@
 import { useCallback, useEffect, } from "react";
-import { Box, Card, TableContainer, Table, TableBody, TablePagination, Typography } from "@mui/material";
+import { Box, Card, Chip, TableContainer, Table, TableBody, TablePagination, Typography } from "@mui/material";
 import { useDateFormat } from "src/hooks/useDateFormat";
 import { ITable, useTable } from "src/shared/hooks/useTable";
 import { TableNoData } from "src/shared/ui/organisms/table/TableNoData";
@@ -27,9 +27,10 @@ type IncomeTableProps = {
     processedIncomes: Pagination<ProcessedIncomes> | undefined
     totalProcessedIncomes: number | undefined
     table: ITable;
-    envelopes: Envelopes[]
+    envelopes: Envelopes[];
+    readOnly?: boolean;
 }
-export function IncomeTable({ processedIncomes, totalProcessedIncomes, table, envelopes }: IncomeTableProps) {
+export function IncomeTable({ processedIncomes, totalProcessedIncomes, table, envelopes, readOnly = false }: IncomeTableProps) {
     const { t, i18n } = useTranslation();
     const { formatDate } = useDateFormat();
 
@@ -63,9 +64,15 @@ export function IncomeTable({ processedIncomes, totalProcessedIncomes, table, en
         const handleDeleteIncome = () => {
             deleteIncome(id)
         }
-        const { description, totalIncomeProcessed, day: incomeDay, month: incomeMonth, year: incomeYear, isSplitted, envelopeId } = row;
+        const { description, totalIncomeProcessed, day: incomeDay, month: incomeMonth, year: incomeYear, isSplitted, envelopeId, isPendingAllocation } = row;
 
-        const envelopeLabel = isSplitted
+        const envelopeLabel = isPendingAllocation ? (
+            <Chip
+                size="small"
+                color="warning"
+                label={t('income.pending_allocation')}
+            />
+        ) : isSplitted
             ? t('income.table.all')
             : (envelopes.find(e => e.id === envelopeId)?.name ? t(envelopes.find(e => e.id === envelopeId)!.name) : t('income.table.one'));
 
@@ -77,6 +84,7 @@ export function IncomeTable({ processedIncomes, totalProcessedIncomes, table, en
 
         return (<CustomTableRow
             key={id}
+            readOnly={readOnly}
             selected={table.selected.includes(id)}
             onSelectRow={() => table.onSelectRow(id)}
             rowKeys={[description, `${symbol} ${fNumber(totalIncomeProcessed, { minimumFractionDigits: 2 })}`, formatDate(`${incomeYear}-${incomeMonth}-${incomeDay}`), envelopeLabel]}
@@ -91,11 +99,13 @@ export function IncomeTable({ processedIncomes, totalProcessedIncomes, table, en
 
     return (
         <Card sx={{ width: "100%", display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, boxShadow: "none", border: `1px solid var(--layout-nav-border-color)`, borderRadius: 0 }}>
-            <TableToolbar
-                numSelected={table.selected.length}
-                form={<IncomeForm envelopes={envelopes} buttonLabel={t('common.add')} />}
-                onDeleteSelected={DeleteSelectedIncomes}
-            />
+            {!readOnly && (
+                <TableToolbar
+                    numSelected={table.selected.length}
+                    form={<IncomeForm envelopes={envelopes} buttonLabel={t('common.add')} />}
+                    onDeleteSelected={DeleteSelectedIncomes}
+                />
+            )}
 
             <TableContainer sx={{ overflow: "auto", flex: 1, minHeight: 0 }}>
                 <Table sx={{ minWidth: 800 }}>
@@ -105,6 +115,7 @@ export function IncomeTable({ processedIncomes, totalProcessedIncomes, table, en
                         rowCount={processedIncomes.data.length}
                         numSelected={table.selected.length}
                         onSort={table.onSort}
+                        hideCheckbox={readOnly}
                         onSelectAllRows={(checked) =>
                             table.onSelectAllRows(
                                 checked,
