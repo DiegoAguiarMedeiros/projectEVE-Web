@@ -230,6 +230,10 @@ function ExpandableTransactionRow({
                                 ).length;
                                 const totalSplits = row.splitInfo.participants.length;
                                 const allPaid = paidSplits === totalSplits;
+                                const participantNames = row.splitInfo.participants
+                                    .map((p) => p.participantName)
+                                    .filter(Boolean)
+                                    .join(", ");
                                 const tooltipLines = row.splitInfo.participants
                                     .map(
                                         (p) =>
@@ -247,6 +251,7 @@ function ExpandableTransactionRow({
                                             color={allPaid ? "success" : "info"}
                                             variant="outlined"
                                             label={t("bill_split.badge_owner", {
+                                                names: participantNames,
                                                 paid: paidSplits,
                                                 total: totalSplits,
                                             })}

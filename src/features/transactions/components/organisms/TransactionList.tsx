@@ -259,6 +259,43 @@ function TransactionItem({
                                         />
                                     );
                                 })()}
+                                {transaction.splitInfo?.role === "owner" &&
+                                    transaction.splitInfo.participants &&
+                                    transaction.splitInfo.participants.length > 0 && (() => {
+                                        const paidSplits = transaction.splitInfo.participants.filter(
+                                            (p) => p.status === "paid"
+                                        ).length;
+                                        const totalSplits = transaction.splitInfo.participants.length;
+                                        const allPaid = paidSplits === totalSplits;
+                                        const participantNames = transaction.splitInfo.participants
+                                            .map((p) => p.participantName)
+                                            .filter(Boolean)
+                                            .join(", ");
+                                        return (
+                                            <Chip
+                                                size="small"
+                                                color={allPaid ? "success" : "info"}
+                                                variant="outlined"
+                                                label={t("bill_split.badge_owner", {
+                                                    names: participantNames,
+                                                    paid: paidSplits,
+                                                    total: totalSplits,
+                                                })}
+                                                sx={{ height: 18, fontSize: "0.65rem" }}
+                                            />
+                                        );
+                                    })()}
+                                {transaction.splitInfo?.role === "participant" && (
+                                    <Chip
+                                        size="small"
+                                        color="secondary"
+                                        variant="outlined"
+                                        label={t("bill_split.badge_participant", {
+                                            name: transaction.splitInfo.ownerName || "",
+                                        })}
+                                        sx={{ height: 18, fontSize: "0.65rem" }}
+                                    />
+                                )}
                                 <Chip
                                     label={
                                         supportsEntries && isPartiallyPaid
