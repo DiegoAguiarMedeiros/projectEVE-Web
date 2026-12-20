@@ -34,9 +34,9 @@ import { IncomeStore } from "src/store/useIncomeStore";
 
 const STEP_KEYS = [
   "complete_registration.steps.income",
+  "complete_registration.steps.credit_cards",
   "complete_registration.steps.fixed_expenses",
   "complete_registration.steps.debts",
-  "complete_registration.steps.credit_cards",
   "complete_registration.steps.goals",
   "complete_registration.steps.envelopes",
 ];
@@ -104,11 +104,11 @@ export function CompleteRegistrationView() {
         case 0:
           return <IncomesDisplay incomes={incomes} table={incomesTable} />;
         case 1:
-          return <FixedExpensesDisplay fixedExpenses={fixedExpenses} envelopes={envelopes || []} table={fixedExpensesTable} />;
-        case 2:
-          return <DebtsDisplay debts={debts} envelopes={envelopes || []} table={debtsTable} />;
-        case 3:
           return <CreditCardsDisplay creditCards={creditCards} table={creditCardsTable} />;
+        case 2:
+          return <FixedExpensesDisplay fixedExpenses={fixedExpenses} envelopes={envelopes || []} table={fixedExpensesTable} />;
+        case 3:
+          return <DebtsDisplay debts={debts} envelopes={envelopes || []} table={debtsTable} />;
         case 4:
           return <GoalsDisplay goals={goals} envelope={(envelopes || []).filter(e => e.name === 'goals')[0]} table={goalsTable} />;
         case 5:
@@ -122,11 +122,11 @@ export function CompleteRegistrationView() {
       case 0:
         return <IncomeTable incomes={incomes} table={incomesTable} />;
       case 1:
-        return <FixedExpenseTable fixedExpenses={fixedExpenses} envelopes={envelopes || []} table={fixedExpensesTable} />;
-      case 2:
-        return <DebtTable debts={debts} envelopes={envelopes || []} table={debtsTable} />;
-      case 3:
         return <CreditCardsTable creditCards={creditCards} table={creditCardsTable} />;
+      case 2:
+        return <FixedExpenseTable fixedExpenses={fixedExpenses} envelopes={envelopes || []} table={fixedExpensesTable} />;
+      case 3:
+        return <DebtTable debts={debts} envelopes={envelopes || []} table={debtsTable} />;
       case 4:
         return <GoalsTable goals={goals} envelope={(envelopes || []).filter(e => e.name === 'goals')[0]} table={goalsTable} />;
       case 5:
