@@ -17,6 +17,7 @@ type TransactionDisplayProps = {
   onTypeFilterChange?: (type: string) => void;
   readOnly?: boolean;
   showEnvelope?: boolean;
+  defaultCreditCardId?: string;
 };
 
 export function TransactionDisplay({
@@ -29,6 +30,7 @@ export function TransactionDisplay({
   onTypeFilterChange = () => {},
   readOnly = false,
   showEnvelope = false,
+  defaultCreditCardId,
 }: TransactionDisplayProps) {
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down("md"));
 
@@ -43,6 +45,7 @@ export function TransactionDisplay({
         onTypeFilterChange={onTypeFilterChange}
         readOnly={readOnly}
         showEnvelope={showEnvelope}
+        defaultCreditCardId={defaultCreditCardId}
       />
     );
   }
@@ -58,6 +61,7 @@ export function TransactionDisplay({
       onTypeFilterChange={onTypeFilterChange}
       readOnly={readOnly}
       showEnvelope={showEnvelope}
+      defaultCreditCardId={defaultCreditCardId}
     />
   );
 }

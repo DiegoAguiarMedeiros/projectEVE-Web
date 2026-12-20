@@ -62,6 +62,9 @@ type TransactionFormProps = {
     data?: Transactions;
     envelopeId: string;
     allEnvelopes?: Envelopes[];
+    showEnvelopeSelector?: boolean;
+    defaultCreditCardId?: string;
+    hidePaymentMethod?: boolean;
     externalOpen?: boolean;
     onExternalClose?: () => void;
 };
@@ -85,6 +88,9 @@ export function TransactionForm({
     data,
     envelopeId,
     allEnvelopes = [],
+    showEnvelopeSelector = false,
+    defaultCreditCardId,
+    hidePaymentMethod = false,
     externalOpen,
     onExternalClose,
 }: TransactionFormProps) {
@@ -94,13 +100,48 @@ export function TransactionForm({
     const [open, setOpen] = useState(false);
     const handleOpen = () => setOpen(true);
 
-    const activeEnvelope = allEnvelopes.find((env) => env.id === envelopeId);
+    const resolveInitialEnvelopeId = useCallback(
+        (tx?: Transactions) => tx?.envelopeId || envelopeId || allEnvelopes[0]?.id || "",
+        [envelopeId, allEnvelopes]
+    );
+
+    const [selectedEnvelopeId, setSelectedEnvelopeId] = useState<string>(() =>
+        resolveInitialEnvelopeId(data)
+    );
+    const [errorEnvelope, setErrorEnvelope] = useState<string | null>(null);
+
+    const effectiveEnvelopeId = showEnvelopeSelector ? selectedEnvelopeId : envelopeId;
+    const activeEnvelope = allEnvelopes.find((env) => env.id === effectiveEnvelopeId);
     const supportsEntries =
         activeEnvelope?.name !== "debts" && activeEnvelope?.name !== "goals";
 
+    const { data: creditCardsData } = useAllCreditCards();
+    const creditCards = creditCardsData?.data ?? [];
+
+    const defaultCardEntryDefaults = useMemo(() => {
+        if (!defaultCreditCardId) {
+            return {
+                paymentMethod: "envelope.transaction.payment_method.Pix" as PaymentMethod,
+                creditCardId: "",
+            };
+        }
+        return {
+            paymentMethod: "envelope.transaction.payment_method.CreditCard" as PaymentMethod,
+            creditCardId: defaultCreditCardId,
+        };
+    }, [defaultCreditCardId]);
+
     const buildInitialEntries = useCallback(
         (tx?: Transactions): EntryDraft[] => {
-            if (!tx) return [createEmptyEntry()];
+            if (!tx) {
+                return [
+                    createEmptyEntry(
+                        "transaction.status.pending",
+                        defaultCardEntryDefaults.paymentMethod,
+                        defaultCardEntryDefaults.creditCardId
+                    ),
+                ];
+            }
             const fallbackMethod: PaymentMethod =
                 tx.paymentMethod ?? "envelope.transaction.payment_method.DebitCard";
             if (supportsEntries && tx.entries && tx.entries.length > 0) {
@@ -125,14 +166,12 @@ export function TransactionForm({
                 },
             ];
         },
-        [supportsEntries]
+        [supportsEntries, defaultCardEntryDefaults]
     );
 
     const [description, setDescription] = useState(data ? data.description : "");
     const [entries, setEntries] = useState<EntryDraft[]>(() => buildInitialEntries(data));
 
-    const { data: creditCardsData } = useAllCreditCards();
-    const creditCards = creditCardsData?.data ?? [];
     const { data: groups = [] } = useMyGroups();
     const { data: currentUser } = useUser();
 
@@ -181,11 +220,20 @@ export function TransactionForm({
     const updateMutation = useUpdateTransactions();
     const transferGroupFundsMutation = useTransferGroupFunds();
 
-    const canTransferToMember = !data && memberOptions.length > 0 && entries.length === 1;
+    const canTransferToMember =
+        !data && !hidePaymentMethod && memberOptions.length > 0 && entries.length === 1;
 
     const clearTransactionForm = useCallback(() => {
         setDescription("");
-        setEntries([createEmptyEntry()]);
+        setSelectedEnvelopeId(resolveInitialEnvelopeId());
+        setErrorEnvelope(null);
+        setEntries([
+            createEmptyEntry(
+                "transaction.status.pending",
+                defaultCardEntryDefaults.paymentMethod,
+                defaultCardEntryDefaults.creditCardId
+            ),
+        ]);
         setIsGroupTransfer(false);
         setSelectedMemberKey("");
         setErrorMember(null);
@@ -197,7 +245,7 @@ export function TransactionForm({
         setError(null);
         setErrorDescription(null);
         setErrorEntries(null);
-    }, []);
+    }, [resolveInitialEnvelopeId, defaultCardEntryDefaults]);
 
     const handleClose = () => {
         clearTransactionForm();
@@ -212,6 +260,8 @@ export function TransactionForm({
     useEffect(() => {
         if (open) {
             setDescription(data ? data.description : "");
+            setSelectedEnvelopeId(resolveInitialEnvelopeId(data));
+            setErrorEnvelope(null);
             setEntries(buildInitialEntries(data));
             setIsGroupTransfer(false);
             setSelectedMemberKey("");
@@ -225,7 +275,7 @@ export function TransactionForm({
             setErrorDescription(null);
             setErrorEntries(null);
         }
-    }, [open, data, buildInitialEntries]);
+    }, [open, data, buildInitialEntries, resolveInitialEnvelopeId]);
 
     const totalAmount = useMemo(
         () =>
@@ -262,7 +312,14 @@ export function TransactionForm({
     }, [entries, t]);
 
     const handleAddEntryRow = () => {
-        setEntries((prev) => [...prev, createEmptyEntry()]);
+        setEntries((prev) => [
+            ...prev,
+            createEmptyEntry(
+                "transaction.status.pending",
+                defaultCardEntryDefaults.paymentMethod,
+                defaultCardEntryDefaults.creditCardId
+            ),
+        ]);
     };
 
     const handleRemoveEntryRow = (index: number) => {
@@ -407,6 +464,12 @@ export function TransactionForm({
     };
 
     const handleTransactionSubmit = async () => {
+        if (showEnvelopeSelector && !effectiveEnvelopeId) {
+            setErrorEnvelope(t("envelope.validation.envelope_required"));
+            return;
+        }
+        setErrorEnvelope(null);
+
         if (isGroupTransfer) {
             const areEntriesValid = validateEntries();
             const selectedMember = memberOptions.find((m) => m.key === selectedMemberKey);
@@ -423,7 +486,7 @@ export function TransactionForm({
                 await transferGroupFundsMutation.mutateAsync({
                     groupId: selectedMember.groupId,
                     toUserId: selectedMember.userId,
-                    fromEnvelopeId: envelopeId,
+                    fromEnvelopeId: effectiveEnvelopeId,
                     amount: Number(entries[0].amount),
                     year,
                     month,
@@ -501,7 +564,7 @@ export function TransactionForm({
                     description: description.trim(),
                     amount: String(totalAmount),
                     status: data.status,
-                    envelopeId,
+                    envelopeId: effectiveEnvelopeId,
                     paymentMethod: singleEntry?.paymentMethod,
                     creditCardId: singleEntry?.creditCardId,
                     date: latestEntryDate,
@@ -515,7 +578,7 @@ export function TransactionForm({
                     description: description.trim(),
                     amount: String(totalAmount),
                     status: "transaction.status.pending",
-                    envelopeId,
+                    envelopeId: effectiveEnvelopeId,
                     paymentMethod: singleEntry?.paymentMethod,
                     creditCardId: singleEntry?.creditCardId,
                     date: latestEntryDate,
@@ -607,6 +670,42 @@ export function TransactionForm({
                     error={!!errorDescription}
                     helperText={errorDescription ?? ""}
                 />
+
+                {showEnvelopeSelector && allEnvelopes.length > 0 && (
+                    <FormControl fullWidth error={!!errorEnvelope}>
+                        <InputLabel id="transaction-envelope-select-label">
+                            {t("cards_page.table.envelope")}
+                        </InputLabel>
+                        <Select
+                            labelId="transaction-envelope-select-label"
+                            id="transaction-envelope-select"
+                            value={selectedEnvelopeId}
+                            label={t("cards_page.table.envelope")}
+                            onChange={(e) => {
+                                setSelectedEnvelopeId(e.target.value);
+                                setErrorEnvelope(null);
+                            }}
+                        >
+                            {allEnvelopes.map((env) => (
+                                <MenuItem key={env.id} value={env.id}>
+                                    <Stack direction="row" alignItems="center" spacing={1}>
+                                        <Box
+                                            sx={{
+                                                width: 10,
+                                                height: 10,
+                                                borderRadius: "50%",
+                                                bgcolor: env.color || "primary.main",
+                                                flexShrink: 0,
+                                            }}
+                                        />
+                                        <span>{t(env.name)}</span>
+                                    </Stack>
+                                </MenuItem>
+                            ))}
+                        </Select>
+                        {errorEnvelope && <FormHelperText>{errorEnvelope}</FormHelperText>}
+                    </FormControl>
+                )}
 
                 <Box sx={{ width: "100%" }}>
                     {supportsEntries && entries.length > 1 && (
@@ -701,24 +800,26 @@ export function TransactionForm({
                                         />
                                     </Stack>
 
-                                    <PaymentMethodSelect
-                                        id={`entry-payment-method-${index}`}
-                                        size={entries.length > 1 ? "small" : "medium"}
-                                        sx={{ mt: 1.5 }}
-                                        paymentMethod={entry.paymentMethod}
-                                        creditCardId={entry.creditCardId}
-                                        creditCards={creditCards}
-                                        allowGroupTransfer={canTransferToMember && index === 0}
-                                        isGroupTransfer={isGroupTransfer && index === 0}
-                                        onSelectGroupTransfer={handleSelectGroupTransfer}
-                                        onChange={(nextMethod, nextCardId) =>
-                                            handleEntryPaymentMethodChange(
-                                                index,
-                                                nextMethod,
-                                                nextCardId
-                                            )
-                                        }
-                                    />
+                                    {!hidePaymentMethod && (
+                                        <PaymentMethodSelect
+                                            id={`entry-payment-method-${index}`}
+                                            size={entries.length > 1 ? "small" : "medium"}
+                                            sx={{ mt: 1.5 }}
+                                            paymentMethod={entry.paymentMethod}
+                                            creditCardId={entry.creditCardId}
+                                            creditCards={creditCards}
+                                            allowGroupTransfer={canTransferToMember && index === 0}
+                                            isGroupTransfer={isGroupTransfer && index === 0}
+                                            onSelectGroupTransfer={handleSelectGroupTransfer}
+                                            onChange={(nextMethod, nextCardId) =>
+                                                handleEntryPaymentMethodChange(
+                                                    index,
+                                                    nextMethod,
+                                                    nextCardId
+                                                )
+                                            }
+                                        />
+                                    )}
 
                                     {isGroupTransfer && index === 0 && (
                                         <Stack spacing={1.5} sx={{ mt: 1.5 }}>

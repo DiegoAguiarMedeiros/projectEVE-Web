@@ -36,6 +36,7 @@ type TransactionEntriesModalProps = {
     open: boolean;
     onClose: () => void;
     readOnly?: boolean;
+    defaultCreditCardId?: string;
 };
 
 export function TransactionEntriesModal({
@@ -44,6 +45,7 @@ export function TransactionEntriesModal({
     open,
     onClose,
     readOnly = false,
+    defaultCreditCardId,
 }: TransactionEntriesModalProps) {
     const { t } = useTranslation();
     const { symbol, format } = useCurrency();
@@ -61,7 +63,7 @@ export function TransactionEntriesModal({
     const isReallocation =
         transaction.paymentMethod === "envelope.transaction.payment_method.Reallocation";
 
-    const entries: TransactionEntry[] =
+    const allEntries: TransactionEntry[] =
         transaction.entries && transaction.entries.length > 0
             ? transaction.entries
             : [
@@ -76,6 +78,18 @@ export function TransactionEntriesModal({
                       creditCardClosingDay: transaction.creditCardClosingDay,
                   },
               ];
+    const entries: TransactionEntry[] = defaultCreditCardId
+        ? allEntries.filter((entry) => {
+              const entryMethod = entry.paymentMethod ?? transaction.paymentMethod;
+              const entryCardId =
+                  entry.creditCardId ??
+                  (!entry.paymentMethod ? transaction.creditCardId : undefined);
+              return (
+                  entryCardId === defaultCreditCardId &&
+                  entryMethod === "envelope.transaction.payment_method.CreditCard"
+              );
+          })
+        : allEntries;
 
     const totalValue = entries.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const paidValue = entries.reduce(
@@ -378,6 +392,8 @@ export function TransactionEntriesModal({
                 transactionId={transaction.id}
                 transactionDescription={translatedDescription}
                 entry={editingEntry}
+                defaultCreditCardId={defaultCreditCardId}
+                hidePaymentMethod={!editingEntry && Boolean(defaultCreditCardId)}
             />
         </>
     );

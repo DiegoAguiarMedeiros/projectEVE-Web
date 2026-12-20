@@ -2,11 +2,7 @@ import { formatPaymentMethodLabel, isPaymentOverdue } from "src/utils/paymentMet
 import { useCallback, useState } from "react";
 import {
     Box,
-    Button,
     Chip,
-    Collapse,
-    Divider,
-    IconButton,
     Portal,
     SpeedDial,
     SpeedDialAction,
@@ -19,35 +15,26 @@ import {
     ArrowDownward,
     ArrowUpward,
     Delete,
-    DeleteOutline,
     Edit,
-    EditOutlined,
-    KeyboardArrowDown,
-    KeyboardArrowUp,
     Share,
 } from "@mui/icons-material";
 import { alpha } from "@mui/material/styles";
 import { TransactionForm } from "src/features/transactions/components/organisms/TransactionForm";
 import { QuickEntryDialog } from "src/features/transactions/components/organisms/QuickEntryDialog";
+import { TransactionEntriesModal } from "src/features/transactions/components/organisms/TransactionEntriesModal";
 import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import {
     TransactionEntry,
     Transactions,
-    TransactionsStatus,
     TransactionsUpdateStatus,
 } from "src/types/Transactions";
 import { useDeleteTransactions } from "src/features/transactions/api/useDeleteTransactions";
 import { useUpdateStatusTransactions } from "src/features/transactions/api/useUpdateStatusTransactions";
-import {
-    useDeleteTransactionEntry,
-    useUpdateTransactionEntryStatus,
-} from "src/features/transactions/api/useTransactionEntries";
 import { Pagination } from "src/types/Pagination";
 import { ITable } from "src/shared/hooks/useTable";
 import { Envelopes } from "src/types/Envelopes";
 import { useTranslation } from "react-i18next";
 import { usePaths } from "src/hooks/usePaths";
-import { useDateFormat } from "src/hooks/useDateFormat";
 import { useNavigate } from "react-router-dom";
 import { Iconify } from "src/shared/ui/atoms/iconify";
 import { InfiniteList } from "src/shared/ui/organisms/infiniteList/InfiniteList";
@@ -66,8 +53,7 @@ type TransactionItemProps = {
     transaction: Transactions;
     onUpdateStatus: (data: TransactionsUpdateStatus) => void;
     onDelete: (id: string) => void;
-    onUpdateEntryStatus: (transactionId: string, entryId: string, status: TransactionsStatus) => void;
-    onDeleteEntry: (transactionId: string, entryId: string) => void;
+    onOpenEntriesModal: (tx: Transactions) => void;
     getTranslatedDescription: (desc: string, isTranslatable?: boolean) => string;
     envelopeId: string;
     allEnvelopes?: Envelopes[];
@@ -75,14 +61,14 @@ type TransactionItemProps = {
     hideDivider: boolean;
     readOnly?: boolean;
     showEnvelope?: boolean;
+    defaultCreditCardId?: string;
 };
 
 function TransactionItem({
     transaction,
     onUpdateStatus,
     onDelete,
-    onUpdateEntryStatus,
-    onDeleteEntry,
+    onOpenEntriesModal,
     getTranslatedDescription,
     envelopeId,
     allEnvelopes,
@@ -90,19 +76,18 @@ function TransactionItem({
     hideDivider,
     readOnly = false,
     showEnvelope = false,
+    defaultCreditCardId,
 }: TransactionItemProps) {
     const { t } = useTranslation();
-    const { formatDate } = useDateFormat();
     const [editOpen, setEditOpen] = useState(false);
     const [shareOpen, setShareOpen] = useState(false);
-    const [expanded, setExpanded] = useState(false);
     const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     const [editingEntry, setEditingEntry] = useState<TransactionEntry | null>(null);
 
     const { description, amount, paymentMethod, status, type, isTranslatable, creditCardName } = transaction;
     const translatedDesc = getTranslatedDescription(description, isTranslatable);
     const isDebit = type === "Debit";
-    const entries: TransactionEntry[] =
+    const allEntries: TransactionEntry[] =
         transaction.entries && transaction.entries.length > 0
             ? transaction.entries
             : [
@@ -117,6 +102,20 @@ function TransactionItem({
                       creditCardClosingDay: transaction.creditCardClosingDay,
                   },
               ];
+    const entries: TransactionEntry[] = defaultCreditCardId
+        ? allEntries.filter((entry) => {
+              const entryMethod = entry.paymentMethod ?? paymentMethod;
+              const entryCardId =
+                  entry.creditCardId ?? (!entry.paymentMethod ? transaction.creditCardId : undefined);
+              return (
+                  entryCardId === defaultCreditCardId &&
+                  entryMethod === "envelope.transaction.payment_method.CreditCard"
+              );
+          })
+        : allEntries;
+    const displayAmount = defaultCreditCardId
+        ? Math.round(entries.reduce((sum, e) => sum + (Number(e.amount) || 0), 0) * 100) / 100
+        : Number(amount);
 
     const isOverdue =
         transaction.entries && transaction.entries.length > 0
@@ -173,11 +172,19 @@ function TransactionItem({
     return (
         <>
             <Box
-                onClick={supportsEntries ? () => setExpanded((prev) => !prev) : undefined}
-                sx={{ cursor: supportsEntries ? "pointer" : "default" }}
+                onClick={() => {
+                    if (supportsEntries && entryCount > 1) {
+                        onOpenEntriesModal(transaction);
+                    } else if (!readOnly) {
+                        setEditOpen(true);
+                    }
+                }}
+                sx={{
+                    cursor: (supportsEntries && entryCount > 1) || !readOnly ? "pointer" : "default",
+                }}
             >
                 <ItemRow
-                    hideDivider={hideDivider && !(supportsEntries && expanded)}
+                    hideDivider={hideDivider}
                     config={{
                         avatar: {
                             bgcolor: isDebit ? "error.lighter" : "success.lighter",
@@ -277,14 +284,8 @@ function TransactionItem({
                                     fontWeight={700}
                                     color={isDebit ? "error.main" : "success.main"}
                                 >
-                                    {isDebit ? "−" : "+"} {fCurrency(amount)}
+                                    {isDebit ? "−" : "+"} {fCurrency(displayAmount)}
                                 </Typography>
-                                {supportsEntries &&
-                                    (expanded ? (
-                                        <KeyboardArrowUp fontSize="small" color="action" />
-                                    ) : (
-                                        <KeyboardArrowDown fontSize="small" color="action" />
-                                    ))}
                             </Stack>
                         ),
                         menuActions: readOnly
@@ -323,149 +324,12 @@ function TransactionItem({
                 />
             </Box>
 
-            {supportsEntries && (
-            <Collapse in={expanded} timeout="auto" unmountOnExit>
-                <Box
-                    sx={{
-                        px: 2,
-                        py: 1,
-                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.03),
-                        borderBottom: hideDivider ? "none" : (theme) => `1px solid ${theme.palette.divider}`,
-                    }}
-                >
-                    <Stack spacing={0.75}>
-                        {entries.map((entry, idx) => {
-                            const rawEntryStatus = entry.status ?? status;
-                            const entryPaymentMethod = entry.paymentMethod ?? paymentMethod;
-                            const isEntryOverdue = isPaymentOverdue(
-                                rawEntryStatus,
-                                entry.date,
-                                entryPaymentMethod,
-                                entry.creditCardDueDay ?? transaction.creditCardDueDay,
-                                entry.creditCardClosingDay ?? transaction.creditCardClosingDay
-                            );
-                            const entryStatus = isEntryOverdue
-                                ? "transaction.status.overdue"
-                                : rawEntryStatus;
-                            const isCompleted = entryStatus === "transaction.status.completed";
-                            const entryPaymentLabel = formatPaymentMethodLabel(
-                                entryPaymentMethod,
-                                entry.creditCardName,
-                                t
-                            );
-                            return (
-                                <Stack
-                                    key={entry.id ?? idx}
-                                    direction="row"
-                                    alignItems="center"
-                                    justifyContent="space-between"
-                                    spacing={1}
-                                    sx={{
-                                        py: 0.5,
-                                        px: 1,
-                                        borderRadius: 1,
-                                        bgcolor: "background.paper",
-                                    }}
-                                >
-                                    <Box sx={{ minWidth: 0, flex: 1 }}>
-                                        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
-                                            <Typography variant="caption" fontWeight={600}>
-                                                {formatDate(entry.date)}
-                                            </Typography>
-                                            {entryPaymentLabel && (
-                                                <Chip
-                                                    label={entryPaymentLabel}
-                                                    size="small"
-                                                    variant="outlined"
-                                                    sx={{ height: 18, fontSize: "0.65rem" }}
-                                                />
-                                            )}
-                                        </Stack>
-                                        {entry.note && (
-                                            <Typography variant="caption" color="text.secondary" noWrap display="block">
-                                                {entry.note}
-                                            </Typography>
-                                        )}
-                                    </Box>
-                                    <Typography variant="caption" fontWeight={700} color={isDebit ? "error.main" : "success.main"}>
-                                        {fCurrency(entry.amount)}
-                                    </Typography>
-                                    <Chip
-                                        size="small"
-                                        label={t(entryStatus)}
-                                        color={isCompleted ? "success" : isEntryOverdue ? "error" : "warning"}
-                                        variant={isCompleted ? "filled" : "outlined"}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            if (isReallocation) return;
-                                            if (entry.id) {
-                                                onUpdateEntryStatus(
-                                                    transaction.id,
-                                                    entry.id,
-                                                    isCompleted
-                                                        ? "transaction.status.pending"
-                                                        : "transaction.status.completed"
-                                                );
-                                            }
-                                        }}
-                                        sx={{ height: 20, fontSize: "0.65rem" }}
-                                    />
-                                    {entry.id && !isReallocation && (
-                                        <Stack direction="row" spacing={0}>
-                                            <IconButton
-                                                size="small"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setEditingEntry(entry);
-                                                    setQuickEntryOpen(true);
-                                                }}
-                                            >
-                                                <EditOutlined sx={{ fontSize: 16 }} />
-                                            </IconButton>
-                                            <IconButton
-                                                size="small"
-                                                color="error"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    onDeleteEntry(transaction.id, entry.id!);
-                                                }}
-                                            >
-                                                <DeleteOutline sx={{ fontSize: 16 }} />
-                                            </IconButton>
-                                        </Stack>
-                                    )}
-                                </Stack>
-                            );
-                        })}
-
-                        {!isReallocation && (
-                            <>
-                                <Divider sx={{ my: 0.5 }} />
-                                <Button
-                                    size="small"
-                                    variant="text"
-                                    startIcon={<Add fontSize="small" />}
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setEditingEntry(null);
-                                        setQuickEntryOpen(true);
-                                    }}
-                                    sx={{ alignSelf: "flex-start" }}
-                                >
-                                    {t("common.add")}
-                                </Button>
-                            </>
-                        )}
-                    </Stack>
-                </Box>
-            </Collapse>
-            )}
-
             <TransactionForm
                 data={transaction}
                 buttonLabel=""
                 envelopeId={envelopeId}
                 allEnvelopes={allEnvelopes}
+                showEnvelopeSelector={showEnvelope}
                 externalOpen={editOpen}
                 onExternalClose={() => setEditOpen(false)}
             />
@@ -488,6 +352,8 @@ function TransactionItem({
                     transactionId={transaction.id}
                     transactionDescription={translatedDesc}
                     entry={editingEntry}
+                    defaultCreditCardId={defaultCreditCardId}
+                    hidePaymentMethod={!editingEntry && Boolean(defaultCreditCardId)}
                 />
             )}
         </>
@@ -503,6 +369,7 @@ type TransactionListProps = {
     onTypeFilterChange?: (type: string) => void;
     readOnly?: boolean;
     showEnvelope?: boolean;
+    defaultCreditCardId?: string;
 };
 
 export function TransactionList({
@@ -514,6 +381,7 @@ export function TransactionList({
     onTypeFilterChange,
     readOnly = false,
     showEnvelope = false,
+    defaultCreditCardId,
 }: TransactionListProps) {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -524,11 +392,13 @@ export function TransactionList({
         activeEnvelope?.name !== "debts" && activeEnvelope?.name !== "goals";
 
     const [addFormOpen, setAddFormOpen] = useState(false);
+    const [selectedModalTxId, setSelectedModalTxId] = useState<string | null>(null);
+
+    const selectedModalTx =
+        transactions?.data.find((tx) => tx.id === selectedModalTxId) ?? null;
 
     const deleteTransactionMutation = useDeleteTransactions();
     const updateStatusTransactionMutation = useUpdateStatusTransactions();
-    const updateEntryStatusMutation = useUpdateTransactionEntryStatus();
-    const deleteEntryMutation = useDeleteTransactionEntry();
 
     const DeleteTransaction = useCallback(
         (id: string) => deleteTransactionMutation.mutate(id),
@@ -538,20 +408,6 @@ export function TransactionList({
     const UpdateStatusTransaction = useCallback(
         (data: TransactionsUpdateStatus) => updateStatusTransactionMutation.mutate(data),
         [updateStatusTransactionMutation]
-    );
-
-    const handleUpdateEntryStatus = useCallback(
-        (transactionId: string, entryId: string, status: TransactionsStatus) => {
-            updateEntryStatusMutation.mutate({ transactionId, entryId, status });
-        },
-        [updateEntryStatusMutation]
-    );
-
-    const handleDeleteEntry = useCallback(
-        (transactionId: string, entryId: string) => {
-            deleteEntryMutation.mutate({ transactionId, entryId });
-        },
-        [deleteEntryMutation]
     );
 
     const getTranslatedDescription = useCallback(
@@ -571,7 +427,7 @@ export function TransactionList({
             scrollId="scrollableDiv"
             emptyText={t("transaction.empty")}
             allLoadedText={t("transaction.all_loaded")}
-            resetKey={`${envelopeId}-${typeFilter}`}
+            resetKey={`${envelopeId}-${defaultCreditCardId ?? ""}-${typeFilter}`}
             maxHeight="none"
             renderList={(items) => (
                 <ItemList
@@ -583,8 +439,7 @@ export function TransactionList({
                             transaction={item}
                             onUpdateStatus={UpdateStatusTransaction}
                             onDelete={DeleteTransaction}
-                            onUpdateEntryStatus={handleUpdateEntryStatus}
-                            onDeleteEntry={handleDeleteEntry}
+                            onOpenEntriesModal={(tx) => setSelectedModalTxId(tx.id)}
                             getTranslatedDescription={getTranslatedDescription}
                             envelopeId={item.envelopeId || envelopeId}
                             allEnvelopes={allEnvelopes}
@@ -592,69 +447,95 @@ export function TransactionList({
                             hideDivider={hideDivider}
                             readOnly={readOnly}
                             showEnvelope={showEnvelope}
+                            defaultCreditCardId={defaultCreditCardId}
                         />
                     )}
                 />
             )}
             footer={
-                readOnly ? undefined : (
                 <>
-                    <Portal>
-                        <SpeedDial
-                            ariaLabel={t("common.actions")}
-                            sx={{ position: "fixed", bottom: 24, right: 24, zIndex: 1300 }}
-                            icon={<SpeedDialIcon />}
-                        >
-                            <SpeedDialAction
-                                icon={<Add />}
-                                tooltipTitle={t("common.add")}
-                                tooltipOpen
-                                onClick={() => setAddFormOpen(true)}
-                                sx={{
-                                    "& .MuiSpeedDialAction-staticTooltipLabel": {
-                                        bgcolor: "background.neutral",
-                                        color: "text.primary",
-                                    },
-                                }}
-                                FabProps={{
-                                    sx: {
-                                        bgcolor: "background.neutral",
-                                        color: "text.primary",
-                                        "&:hover": { bgcolor: "action.hover" },
-                                    },
-                                }}
-                            />
-                            <SpeedDialAction
-                                icon={<Iconify icon="solar:transfer-vertical-bold-duotone" />}
-                                tooltipTitle={t("common.reallocate")}
-                                tooltipOpen
-                                onClick={() => navigate(paths.reallocation)}
-                                sx={{
-                                    "& .MuiSpeedDialAction-staticTooltipLabel": {
-                                        bgcolor: "background.neutral",
-                                        color: "text.primary",
-                                    },
-                                }}
-                                FabProps={{
-                                    sx: {
-                                        bgcolor: "background.neutral",
-                                        color: "text.primary",
-                                        "&:hover": { bgcolor: "action.hover" },
-                                    },
-                                }}
-                            />
-                        </SpeedDial>
-                    </Portal>
+                    {!readOnly && (
+                        <>
+                            <Portal>
+                                <SpeedDial
+                                    ariaLabel={t("common.actions")}
+                                    sx={{ position: "fixed", bottom: 24, right: 24, zIndex: 1300 }}
+                                    icon={<SpeedDialIcon />}
+                                >
+                                    <SpeedDialAction
+                                        icon={<Add />}
+                                        tooltipTitle={t("common.add")}
+                                        tooltipOpen
+                                        onClick={() => setAddFormOpen(true)}
+                                        sx={{
+                                            "& .MuiSpeedDialAction-staticTooltipLabel": {
+                                                bgcolor: "background.neutral",
+                                                color: "text.primary",
+                                            },
+                                        }}
+                                        FabProps={{
+                                            sx: {
+                                                bgcolor: "background.neutral",
+                                                color: "text.primary",
+                                                "&:hover": { bgcolor: "action.hover" },
+                                            },
+                                        }}
+                                    />
+                                    {!showEnvelope && (
+                                        <SpeedDialAction
+                                            icon={<Iconify icon="solar:transfer-vertical-bold-duotone" />}
+                                            tooltipTitle={t("common.reallocate")}
+                                            tooltipOpen
+                                            onClick={() => navigate(paths.reallocation)}
+                                            sx={{
+                                                "& .MuiSpeedDialAction-staticTooltipLabel": {
+                                                    bgcolor: "background.neutral",
+                                                    color: "text.primary",
+                                                },
+                                            }}
+                                            FabProps={{
+                                                sx: {
+                                                    bgcolor: "background.neutral",
+                                                    color: "text.primary",
+                                                    "&:hover": { bgcolor: "action.hover" },
+                                                },
+                                            }}
+                                        />
+                                    )}
+                                </SpeedDial>
+                            </Portal>
 
-                    <TransactionForm
-                        buttonLabel=""
-                        envelopeId={envelopeId}
-                        allEnvelopes={allEnvelopes}
-                        externalOpen={addFormOpen}
-                        onExternalClose={() => setAddFormOpen(false)}
-                    />
+                            <TransactionForm
+                                buttonLabel=""
+                                envelopeId={envelopeId || allEnvelopes?.[0]?.id || ""}
+                                allEnvelopes={allEnvelopes}
+                                showEnvelopeSelector={showEnvelope}
+                                defaultCreditCardId={defaultCreditCardId}
+                                hidePaymentMethod={Boolean(defaultCreditCardId)}
+                                externalOpen={addFormOpen}
+                                onExternalClose={() => setAddFormOpen(false)}
+                            />
+                        </>
+                    )}
+
+                    {supportsEntries && (
+                        <TransactionEntriesModal
+                            transaction={selectedModalTx}
+                            translatedDescription={
+                                selectedModalTx
+                                    ? getTranslatedDescription(
+                                          selectedModalTx.description,
+                                          selectedModalTx.isTranslatable
+                                      )
+                                    : ""
+                            }
+                            open={!!selectedModalTx}
+                            onClose={() => setSelectedModalTxId(null)}
+                            readOnly={readOnly}
+                            defaultCreditCardId={defaultCreditCardId}
+                        />
+                    )}
                 </>
-                )
             }
         />
     );

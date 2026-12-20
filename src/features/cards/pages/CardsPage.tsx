@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { CONFIG } from "src/config-global";
@@ -27,7 +27,10 @@ export default function CardsPage() {
   const [typeFilter, setTypeFilter] = useState<string>("both");
 
   const { data: cardsRes, isLoading: cardsLoading } = useAllCreditCards();
-  const cards = cardsRes?.data ?? [];
+  const cards = useMemo(
+    () => (cardsRes?.data ?? []).filter((card) => card.type !== "Debit"),
+    [cardsRes?.data]
+  );
 
   const { data: envelopes = [] } = useListEnvelopes();
   const { data: cardsSummary } = useCardsMonthlySummary(year, month);

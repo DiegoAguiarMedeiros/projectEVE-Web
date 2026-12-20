@@ -236,6 +236,7 @@ export function CardSwiper({
           onTypeFilterChange={onTypeFilterChange}
           readOnly={readOnly}
           showEnvelope
+          defaultCreditCardId={activeCardId}
         />
       )}
     </Box>

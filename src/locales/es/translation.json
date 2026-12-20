@@ -222,7 +222,8 @@
       "amount_positive": "El monto debe ser mayor que cero",
       "insufficient_funds": "Saldo insuficiente",
       "select_target": "Seleccione un sobre de destino",
-      "enter_amount": "Ingrese el monto"
+      "enter_amount": "Ingrese el monto",
+      "envelope_required": "Seleccione un sobre"
     }
   },
   "transaction": {

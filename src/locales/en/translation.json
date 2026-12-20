@@ -220,7 +220,8 @@
       "amount_positive": "Amount must be greater than zero",
       "insufficient_funds": "Insufficient funds",
       "select_target": "Select a target envelope",
-      "enter_amount": "Enter amount"
+      "enter_amount": "Enter amount",
+      "envelope_required": "Select an envelope"
     }
   },
   "transaction": {

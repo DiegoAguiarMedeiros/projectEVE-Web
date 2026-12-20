@@ -26,6 +26,8 @@ type QuickEntryDialogProps = {
   transactionId: string;
   transactionDescription: string;
   entry?: TransactionEntry | null;
+  defaultCreditCardId?: string;
+  hidePaymentMethod?: boolean;
 };
 
 export function QuickEntryDialog({
@@ -34,6 +36,8 @@ export function QuickEntryDialog({
   transactionId,
   transactionDescription,
   entry,
+  defaultCreditCardId,
+  hidePaymentMethod = false,
 }: QuickEntryDialogProps) {
   const { t } = useTranslation();
   const addMutation = useAddTransactionEntry();
@@ -56,12 +60,15 @@ export function QuickEntryDialog({
       setDate(entry?.date ? dayjs(entry.date) : dayjs());
       setNote(entry?.note ?? "");
       setPaymentMethod(
-        entry?.paymentMethod ?? "envelope.transaction.payment_method.Pix"
+        entry?.paymentMethod ??
+          (defaultCreditCardId
+            ? "envelope.transaction.payment_method.CreditCard"
+            : "envelope.transaction.payment_method.Pix")
       );
-      setCreditCardId(entry?.creditCardId ?? "");
+      setCreditCardId(entry?.creditCardId ?? defaultCreditCardId ?? "");
       setErrorAmount(null);
     }
-  }, [open, entry]);
+  }, [open, entry, defaultCreditCardId]);
 
   const isPending = addMutation.isPending || updateMutation.isPending;
 
@@ -171,13 +178,15 @@ export function QuickEntryDialog({
           />
         </LocalizationProvider>
 
-        <PaymentMethodSelect
-          id="entry-payment-method"
-          paymentMethod={paymentMethod}
-          creditCardId={creditCardId}
-          creditCards={creditCards}
-          onChange={handlePaymentMethodChange}
-        />
+        {!hidePaymentMethod && (
+          <PaymentMethodSelect
+            id="entry-payment-method"
+            paymentMethod={paymentMethod}
+            creditCardId={creditCardId}
+            creditCards={creditCards}
+            onChange={handlePaymentMethodChange}
+          />
+        )}
 
         <TextField
           fullWidth

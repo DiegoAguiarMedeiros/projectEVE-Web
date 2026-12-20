@@ -223,7 +223,8 @@
       "amount_positive": "O valor deve ser maior que zero",
       "insufficient_funds": "Saldo insuficiente",
       "select_target": "Selecione um envelope de destino",
-      "enter_amount": "Informe o valor"
+      "enter_amount": "Informe o valor",
+      "envelope_required": "Selecione um envelope"
     }
   },
   "transaction": {

@@ -7,7 +7,6 @@ import {
     Card,
     Checkbox,
     Chip,
-    Collapse,
     IconButton,
     Stack,
     Table,
@@ -22,8 +21,6 @@ import {
 import {
     Add,
     DeleteOutline,
-    KeyboardArrowDown,
-    KeyboardArrowUp,
 } from "@mui/icons-material";
 import { alpha } from "@mui/material/styles";
 import { useDateFormat } from "src/hooks/useDateFormat";
@@ -42,16 +39,11 @@ import { Pagination } from "src/types/Pagination";
 import {
     TransactionEntry,
     Transactions,
-    TransactionsStatus,
     TransactionsUpdateStatus,
 } from "src/types/Transactions";
 import { Envelopes } from "src/types/Envelopes";
 import { useDeleteTransactions } from "src/features/transactions/api/useDeleteTransactions";
 import { useUpdateStatusTransactions } from "src/features/transactions/api/useUpdateStatusTransactions";
-import {
-    useDeleteTransactionEntry,
-    useUpdateTransactionEntryStatus,
-} from "src/features/transactions/api/useTransactionEntries";
 import { useTranslation } from "react-i18next";
 import { usePaths } from "src/hooks/usePaths";
 import { fCurrency } from "src/utils/format-number";
@@ -68,6 +60,7 @@ type TransactionTableProps = {
     onTypeFilterChange?: (type: string) => void;
     readOnly?: boolean;
     showEnvelope?: boolean;
+    defaultCreditCardId?: string;
 };
 
 type ExpandableRowProps = {
@@ -79,13 +72,12 @@ type ExpandableRowProps = {
     supportsEntries: boolean;
     onDelete: (id: string) => void;
     onUpdateStatus: (data: TransactionsUpdateStatus) => void;
-    onUpdateEntryStatus: (transactionId: string, entryId: string, status: TransactionsStatus) => void;
-    onDeleteEntry: (transactionId: string, entryId: string) => void;
     onOpenEntriesModal: (tx: Transactions) => void;
     getTranslatedDescription: (desc: string, isTranslatable?: boolean) => string;
     formatDate: (date: any) => string;
     readOnly?: boolean;
     showEnvelope?: boolean;
+    defaultCreditCardId?: string;
 };
 
 function ExpandableTransactionRow({
@@ -97,17 +89,15 @@ function ExpandableTransactionRow({
     supportsEntries,
     onDelete,
     onUpdateStatus,
-    onUpdateEntryStatus,
-    onDeleteEntry,
     onOpenEntriesModal,
     getTranslatedDescription,
     formatDate,
     readOnly = false,
     showEnvelope = false,
+    defaultCreditCardId,
 }: ExpandableRowProps) {
     const { t } = useTranslation();
     const { symbol, format } = useCurrency();
-    const [expanded, setExpanded] = useState(false);
     const [editTxOpen, setEditTxOpen] = useState(false);
     const [shareTxOpen, setShareTxOpen] = useState(false);
     const [quickEntryOpen, setQuickEntryOpen] = useState(false);
@@ -115,7 +105,7 @@ function ExpandableTransactionRow({
 
     const { id, description, amount, paymentMethod, date, status, type, isTranslatable, creditCardName } = row;
     const translatedDesc = getTranslatedDescription(description, isTranslatable);
-    const entries: TransactionEntry[] =
+    const allEntries: TransactionEntry[] =
         row.entries && row.entries.length > 0
             ? row.entries
             : [
@@ -130,6 +120,20 @@ function ExpandableTransactionRow({
                       creditCardClosingDay: row.creditCardClosingDay,
                   },
               ];
+    const entries: TransactionEntry[] = defaultCreditCardId
+        ? allEntries.filter((entry) => {
+              const entryMethod = entry.paymentMethod ?? paymentMethod;
+              const entryCardId =
+                  entry.creditCardId ?? (!entry.paymentMethod ? row.creditCardId : undefined);
+              return (
+                  entryCardId === defaultCreditCardId &&
+                  entryMethod === "envelope.transaction.payment_method.CreditCard"
+              );
+          })
+        : allEntries;
+    const displayAmount = defaultCreditCardId
+        ? Math.round(entries.reduce((sum, e) => sum + (Number(e.amount) || 0), 0) * 100) / 100
+        : Number(amount);
 
     const isReallocation = paymentMethod === "envelope.transaction.payment_method.Reallocation";
     const entryCount = entries.length;
@@ -173,11 +177,6 @@ function ExpandableTransactionRow({
         setQuickEntryOpen(true);
     };
 
-    const handleOpenEditEntry = (entry: TransactionEntry) => {
-        setEditingEntry(entry);
-        setQuickEntryOpen(true);
-    };
-
     return (
         <Fragment>
             <TableRow
@@ -194,29 +193,10 @@ function ExpandableTransactionRow({
                 }}
                 sx={{
                     cursor: (supportsEntries && entryCount > 1) || !readOnly ? "pointer" : "default",
-                    "& > *": { borderBottom: supportsEntries && expanded ? "unset" : undefined },
                 }}
             >
                 <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
-                    <Stack direction="row" alignItems="center">
-                        {!readOnly && <Checkbox disableRipple checked={selected} onChange={onSelectRow} />}
-                        {supportsEntries && (
-                            <IconButton
-                                size="small"
-                                aria-label="expand row"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    setExpanded((prev) => !prev);
-                                }}
-                            >
-                                {expanded ? (
-                                    <KeyboardArrowUp fontSize="small" />
-                                ) : (
-                                    <KeyboardArrowDown fontSize="small" />
-                                )}
-                            </IconButton>
-                        )}
-                    </Stack>
+                    {!readOnly && <Checkbox disableRipple checked={selected} onChange={onSelectRow} />}
                 </TableCell>
 
                 <TableCell>
@@ -323,7 +303,7 @@ function ExpandableTransactionRow({
 
                 <TableCell>
                     <Typography variant="subtitle2" fontWeight={700}>
-                        {symbol} {format(Number(amount))}
+                        {symbol} {format(displayAmount)}
                     </Typography>
                 </TableCell>
 
@@ -429,155 +409,12 @@ function ExpandableTransactionRow({
                 </TableCell>
             </TableRow>
 
-            {supportsEntries && (
-            <TableRow>
-                <TableCell colSpan={showEnvelope ? 9 : 8} sx={{ py: 0, bgcolor: (theme) => alpha(theme.palette.primary.main, 0.02) }}>
-                    <Collapse in={expanded} timeout="auto" unmountOnExit>
-                        <Box sx={{ py: 1.5, px: 3 }}>
-                            <Stack
-                                direction="row"
-                                alignItems="center"
-                                justifyContent="space-between"
-                                sx={{ mb: 1 }}
-                            >
-                                <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ textTransform: "uppercase" }}>
-                                    {t("transaction.entries.section_title")}{" "}
-                                    ({entryCount})
-                                </Typography>
-                                {!isReallocation && (
-                                    <Button
-                                        size="small"
-                                        variant="outlined"
-                                        startIcon={<Add fontSize="small" />}
-                                        onClick={handleOpenQuickAdd}
-                                    >
-                                        {t("common.add")}
-                                    </Button>
-                                )}
-                            </Stack>
-
-                            <Table size="small">
-                                <TableBody>
-                                    {entries.map((entry, idx) => {
-                                        const rawEntryStatus = entry.status ?? status;
-                                        const entryPaymentMethod = entry.paymentMethod ?? paymentMethod;
-                                        const isEntryOverdue = isPaymentOverdue(
-                                            rawEntryStatus,
-                                            entry.date,
-                                            entryPaymentMethod,
-                                            entry.creditCardDueDay ?? row.creditCardDueDay,
-                                            entry.creditCardClosingDay ?? row.creditCardClosingDay
-                                        );
-                                        const entryStatus = isEntryOverdue
-                                            ? "transaction.status.overdue"
-                                            : rawEntryStatus;
-                                        const isCompleted = entryStatus === "transaction.status.completed";
-                                        const entryPaymentLabel = formatPaymentMethodLabel(
-                                            entryPaymentMethod,
-                                            entry.creditCardName,
-                                            t
-                                        );
-                                        return (
-                                            <TableRow
-                                                key={entry.id ?? idx}
-                                                hover={!readOnly && !!entry.id && !isReallocation}
-                                                onClick={
-                                                    !readOnly && entry.id && !isReallocation
-                                                        ? () => handleOpenEditEntry(entry)
-                                                        : undefined
-                                                }
-                                                sx={{
-                                                    cursor: !readOnly && entry.id && !isReallocation ? "pointer" : "default",
-                                                    "&:last-child td": { borderBottom: 0 },
-                                                }}
-                                            >
-                                                <TableCell sx={{ width: 140, color: "text.secondary" }}>
-                                                    {formatDate(entry.date)}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Typography variant="body2" color={entry.note ? "text.primary" : "text.disabled"}>
-                                                        {entry.note || "—"}
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell sx={{ width: 160 }}>
-                                                    {entryPaymentLabel ? (
-                                                        <Chip
-                                                            label={entryPaymentLabel}
-                                                            size="small"
-                                                            variant="outlined"
-                                                            sx={{ height: 22, fontSize: "0.75rem" }}
-                                                        />
-                                                    ) : (
-                                                        <Typography variant="body2" color="text.disabled">
-                                                            —
-                                                        </Typography>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell sx={{ width: 140 }}>
-                                                    <Typography variant="subtitle2" fontWeight={600}>
-                                                        {fCurrency(entry.amount)}
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell sx={{ width: 140 }}>
-                                                    <Chip
-                                                        size="small"
-                                                        variant={isCompleted ? "filled" : "outlined"}
-                                                        color={isCompleted ? "success" : isEntryOverdue ? "error" : "warning"}
-                                                        label={t(entryStatus)}
-                                                        onClick={() => {
-                                                            if (isReallocation) return;
-                                                            if (entry.id) {
-                                                                onUpdateEntryStatus(
-                                                                    id,
-                                                                    entry.id,
-                                                                    isCompleted
-                                                                        ? "transaction.status.pending"
-                                                                        : "transaction.status.completed"
-                                                                );
-                                                            } else {
-                                                                onUpdateStatus({
-                                                                    id,
-                                                                    status: isCompleted
-                                                                        ? "transaction.status.pending"
-                                                                        : "transaction.status.completed",
-                                                                });
-                                                            }
-                                                        }}
-                                                        sx={{ cursor: isReallocation ? "default" : "pointer" }}
-                                                    />
-                                                </TableCell>
-                                                <TableCell align="right" sx={{ width: 64 }}>
-                                                    {!readOnly && entry.id && !isReallocation && (
-                                                        <Tooltip title={t("common.delete")}>
-                                                            <IconButton
-                                                                size="small"
-                                                                color="error"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    onDeleteEntry(id, entry.id!);
-                                                                }}
-                                                            >
-                                                                <DeleteOutline fontSize="small" />
-                                                            </IconButton>
-                                                        </Tooltip>
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        );
-                                    })}
-                                </TableBody>
-                            </Table>
-                        </Box>
-                    </Collapse>
-                </TableCell>
-            </TableRow>
-            )}
-
             <TransactionForm
                 data={row}
                 buttonLabel={t("common.edit")}
                 envelopeId={envelopeId}
                 allEnvelopes={allEnvelopes}
+                showEnvelopeSelector={showEnvelope}
                 externalOpen={editTxOpen}
                 onExternalClose={() => setEditTxOpen(false)}
             />
@@ -600,6 +437,8 @@ function ExpandableTransactionRow({
                     transactionId={id}
                     transactionDescription={translatedDesc}
                     entry={editingEntry}
+                    defaultCreditCardId={defaultCreditCardId}
+                    hidePaymentMethod={!editingEntry && Boolean(defaultCreditCardId)}
                 />
             )}
         </Fragment>
@@ -616,6 +455,7 @@ export function TransactionTable({
     onTypeFilterChange,
     readOnly = false,
     showEnvelope = false,
+    defaultCreditCardId,
 }: TransactionTableProps) {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -636,8 +476,6 @@ export function TransactionTable({
 
     const deleteTransactionMutation = useDeleteTransactions();
     const updateStatusTransactionMutation = useUpdateStatusTransactions();
-    const updateEntryStatusMutation = useUpdateTransactionEntryStatus();
-    const deleteEntryMutation = useDeleteTransactionEntry();
 
     const DeleteTransaction = useCallback(
         (id: string) => {
@@ -657,20 +495,6 @@ export function TransactionTable({
             updateStatusTransactionMutation.mutate(data);
         },
         [updateStatusTransactionMutation]
-    );
-
-    const handleUpdateEntryStatus = useCallback(
-        (transactionId: string, entryId: string, status: TransactionsStatus) => {
-            updateEntryStatusMutation.mutate({ transactionId, entryId, status });
-        },
-        [updateEntryStatusMutation]
-    );
-
-    const handleDeleteEntry = useCallback(
-        (transactionId: string, entryId: string) => {
-            deleteEntryMutation.mutate({ transactionId, entryId });
-        },
-        [deleteEntryMutation]
     );
 
     const getTranslatedDescription = useCallback(
@@ -720,6 +544,9 @@ export function TransactionTable({
                                     buttonLabel={t("common.add")}
                                     envelopeId={envelopeId || allEnvelopes?.[0]?.id || ""}
                                     allEnvelopes={allEnvelopes}
+                                    showEnvelopeSelector={showEnvelope}
+                                    defaultCreditCardId={defaultCreditCardId}
+                                    hidePaymentMethod={Boolean(defaultCreditCardId)}
                                 />
                             )}
                         </Box>
@@ -776,13 +603,12 @@ export function TransactionTable({
                                     supportsEntries={supportsEntries}
                                     onDelete={DeleteTransaction}
                                     onUpdateStatus={UpdateStatusTransaction}
-                                    onUpdateEntryStatus={handleUpdateEntryStatus}
-                                    onDeleteEntry={handleDeleteEntry}
                                     onOpenEntriesModal={(tx) => setSelectedModalTxId(tx.id)}
                                     getTranslatedDescription={getTranslatedDescription}
                                     formatDate={formatDate}
                                     readOnly={readOnly}
                                     showEnvelope={showEnvelope}
+                                    defaultCreditCardId={defaultCreditCardId}
                                 />
                             ))}
                         </TableBody>
@@ -820,6 +646,7 @@ export function TransactionTable({
                     open={!!selectedModalTx}
                     onClose={() => setSelectedModalTxId(null)}
                     readOnly={readOnly}
+                    defaultCreditCardId={defaultCreditCardId}
                 />
             )}
         </Card>
