@@ -3,8 +3,6 @@ import { useSnackbar } from "notistack";
 import { useTranslation } from "react-i18next";
 import {
   CreateGroupPayload,
-  SharedResourceType,
-  ShareItemPayload,
   TransferGroupFundsPayload,
   UpdateGroupPayload,
 } from "src/types/Groups";
@@ -13,15 +11,12 @@ import {
   deleteGroup,
   inviteGroupMember,
   listGroupInvitations,
-  listGroupShares,
+  listGroupSplits,
   listGroupTransfers,
   listMyGroups,
-  listResourceShares,
   removeGroupMember,
   respondGroupInvitation,
-  shareItemWithGroup,
   transferGroupFunds,
-  unshareGroupItem,
   updateGroup,
 } from "./GroupsService";
 
@@ -53,33 +48,14 @@ export function useGroupInvitations() {
   });
 }
 
-export function useGroupShares(
-  groupId: string | undefined,
-  year: number,
-  month: number
-) {
+export function useGroupSplits(groupId: string | undefined) {
   return useQuery({
-    queryKey: ["group-shares", groupId, year, month],
+    queryKey: ["group-splits", groupId],
     queryFn: async () => {
-      const res = await listGroupShares(groupId!, year, month);
+      const res = await listGroupSplits(groupId!);
       return res.data;
     },
     enabled: Boolean(groupId),
-  });
-}
-
-export function useResourceShares(
-  resourceType: SharedResourceType | undefined,
-  resourceId: string | undefined,
-  enabled = true
-) {
-  return useQuery({
-    queryKey: ["group-shares", "by-resource", resourceType, resourceId],
-    queryFn: async () => {
-      const res = await listResourceShares(resourceType!, resourceId!);
-      return res.data;
-    },
-    enabled: Boolean(enabled && resourceType && resourceId),
   });
 }
 
@@ -149,7 +125,7 @@ export function useDeleteGroup() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["groups"] });
-      queryClient.invalidateQueries({ queryKey: ["group-shares"] });
+      queryClient.invalidateQueries({ queryKey: ["group-splits"] });
       queryClient.invalidateQueries({ queryKey: ["group-transfers"] });
       enqueueSnackbar(t("groups.feedback.deleted"), { variant: "success" });
     },
@@ -243,59 +219,10 @@ export function useRemoveMember() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["groups"] });
-      queryClient.invalidateQueries({ queryKey: ["group-shares"] });
+      queryClient.invalidateQueries({ queryKey: ["group-splits"] });
       enqueueSnackbar(t("groups.feedback.member_removed"), {
         variant: "success",
       });
-    },
-    onError: (err) => {
-      enqueueSnackbar(t(extractErrorKey(err, "errors.unexpected")), {
-        variant: "error",
-      });
-    },
-  });
-}
-
-export function useShareItem() {
-  const queryClient = useQueryClient();
-  const { enqueueSnackbar } = useSnackbar();
-  const { t } = useTranslation();
-
-  return useMutation({
-    mutationFn: async (payload: ShareItemPayload) => {
-      const res = await shareItemWithGroup(payload);
-      return res.data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["group-shares"] });
-      enqueueSnackbar(t("groups.feedback.shared"), { variant: "success" });
-    },
-    onError: (err) => {
-      enqueueSnackbar(t(extractErrorKey(err, "errors.unexpected")), {
-        variant: "error",
-      });
-    },
-  });
-}
-
-export function useUnshareItem() {
-  const queryClient = useQueryClient();
-  const { enqueueSnackbar } = useSnackbar();
-  const { t } = useTranslation();
-
-  return useMutation({
-    mutationFn: async ({
-      groupId,
-      shareId,
-    }: {
-      groupId: string;
-      shareId: string;
-    }) => {
-      await unshareGroupItem(groupId, shareId);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["group-shares"] });
-      enqueueSnackbar(t("groups.feedback.unshared"), { variant: "success" });
     },
     onError: (err) => {
       enqueueSnackbar(t(extractErrorKey(err, "errors.unexpected")), {

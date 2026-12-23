@@ -1,27 +1,5 @@
-import { CreditCards } from "./CreditCards";
-import { Debts } from "./Debts";
-import { Envelopes } from "./Envelopes";
-import { FixedExpenses } from "./FixedExpenses";
-import { Goals } from "./Goals";
-import {
-  AnalyticsCurrentEnvelopes,
-  AnalyticsEnvelopesByYear,
-  AnalyticsEnvelopesMonthOverview,
-} from "./Graph";
-import { ProcessedIncomes } from "./ProcessedIncomes";
-import { Transactions } from "./Transactions";
-
 export type GroupMemberRole = "owner" | "member";
 export type GroupMemberStatus = "pending" | "accepted" | "rejected";
-export type SharedResourceType =
-  | "budget"
-  | "envelope"
-  | "credit_card"
-  | "transaction"
-  | "fixed_expense"
-  | "debt"
-  | "goal"
-  | "income";
 
 export interface GroupMember {
   id: string;
@@ -29,6 +7,7 @@ export interface GroupMember {
   userId: string;
   name: string;
   email: string;
+  avatar?: string | null;
   role: GroupMemberRole;
   status: GroupMemberStatus;
   invitedById?: string | null;
@@ -57,109 +36,34 @@ export interface GroupInvitation {
   createdAt: string;
 }
 
-export interface GroupShare {
+export interface GroupSplitParticipant {
   id: string;
+  participantUserId: string;
+  participantName: string;
+  participantEmail?: string;
+  participantAvatar?: string | null;
+  amount: number;
+  percentage: number | null;
+  status: "pending" | "paid";
+  paidAt: string | null;
+}
+
+export interface GroupSplitTransaction {
+  ownerTransactionId: string;
   groupId: string;
-  groupName?: string;
+  description: string;
+  totalAmount: number;
+  date: string;
+  referenceYear: number;
+  referenceMonth: number;
+  envelopeName?: string;
+  envelopeColor?: string;
   ownerUserId: string;
-  ownerName?: string;
+  ownerName: string;
   ownerEmail?: string;
-  targetUserId: string | null;
-  targetUserName?: string | null;
-  targetUserEmail?: string | null;
-  shareWithAll: boolean;
-  resourceType: SharedResourceType;
-  resourceId: string;
-  resourceLabel?: string;
-  includeTransactions?: boolean;
+  ownerAvatar?: string | null;
+  participants: GroupSplitParticipant[];
   createdAt: string;
-}
-
-export interface SharedEnvelopeData extends Envelopes {
-  transactions: Transactions[];
-  totalIn?: number;
-  totalOut?: number;
-  includeTransactions?: boolean;
-}
-
-export interface SharedTransactionData extends Transactions {
-  envelopeName?: string;
-  envelopeColor?: string;
-}
-
-export interface SharedFixedExpenseData extends FixedExpenses {
-  envelopeName?: string;
-  envelopeColor?: string;
-}
-
-export interface SharedGoalData extends Goals {
-  savedAmount?: number;
-  cumulativeTotal?: number;
-}
-
-export interface SharedBudgetData {
-  monthOverview: AnalyticsEnvelopesMonthOverview[];
-  envelopesByYear: AnalyticsEnvelopesByYear;
-  currentEnvelopes: AnalyticsCurrentEnvelopes;
-  upcomingPending: Transactions[];
-  envelopes: Envelopes[];
-}
-
-export interface SharedIncomeData {
-  items: ProcessedIncomes[];
-  total: number;
-  envelopes: Envelopes[];
-}
-
-export interface SharedAllEnvelopesData {
-  all: true;
-  envelopes: SharedEnvelopeData[];
-}
-
-export interface SharedAllDebtsData {
-  all: true;
-  debts: Debts[];
-}
-
-export interface SharedAllGoalsData {
-  all: true;
-  goals: Goals[];
-  cumulativeTotal: number;
-}
-
-export interface SharedCreditCardData extends CreditCards {
-  monthlyTotal: number;
-  transactionCount: number;
-  includeTransactions: boolean;
-  transactions: Transactions[];
-  envelopes?: Envelopes[];
-}
-
-export interface SharedAllCreditCardsData {
-  all: true;
-  cards: SharedCreditCardData[];
-  envelopes: Envelopes[];
-}
-
-export interface HydratedGroupShare extends GroupShare {
-  data:
-    | SharedBudgetData
-    | SharedIncomeData
-    | SharedAllEnvelopesData
-    | SharedAllCreditCardsData
-    | SharedCreditCardData
-    | SharedAllDebtsData
-    | SharedAllGoalsData
-    | SharedEnvelopeData
-    | SharedTransactionData
-    | SharedFixedExpenseData
-    | Debts
-    | SharedGoalData;
-}
-
-export interface GroupSharesResponse {
-  sharedWithMe: HydratedGroupShare[];
-  myShares: GroupShare[];
 }
 
 export interface GroupTransfer {
@@ -189,15 +93,6 @@ export interface UpdateGroupPayload {
   groupId: string;
   name?: string;
   description?: string | null;
-}
-
-export interface ShareItemPayload {
-  groupId: string;
-  resourceType: SharedResourceType;
-  resourceId: string;
-  shareWithAll?: boolean;
-  targetUserIds?: string[] | null;
-  includeTransactions?: boolean;
 }
 
 export interface TransferGroupFundsPayload {

@@ -10,6 +10,7 @@ export function useUpdateUser(onSuccess?: () => void) {
     mutationFn: updateProfile,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["user"] });
+      queryClient.invalidateQueries({ queryKey: ["groups"] });
       // Ideally checking if we can refresh auth context user
       if (onSuccess) onSuccess();
     },

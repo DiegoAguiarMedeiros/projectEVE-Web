@@ -37,8 +37,6 @@ export const Registration = lazy(() => import("src/features/auth/pages/Registrat
 export const GoalsPage = lazy(() => import("src/features/goals/pages/GoalsPage"));
 export const DebtsPage = lazy(() => import("src/features/debts/pages/DebtsPage"));
 export const GroupsPage = lazy(() => import("src/features/groups/pages/GroupsPage"));
-export const GroupSharesSettingsPage = lazy(() => import("src/features/groups/pages/GroupSharesSettingsPage"));
-export const GroupMemberSharedPage = lazy(() => import("src/features/groups/pages/GroupMemberSharedPage"));
 export const ReallocationPage = lazy(() => import("src/features/envelopes/pages/ReallocationPage"));
 export const Page404 = lazy(() => import("src/features/error/pages/Page404"));
 export const VerifyEmailPage = lazy(() => import("src/features/auth/pages/VerifyEmailPage"));
@@ -90,8 +88,6 @@ function buildLangRoutes(lang: SupportedLang) {
             { path: s.goals, element: <GoalsPage /> },
             { path: s.debts, element: <DebtsPage /> },
             { path: s.groups, element: <GroupsPage /> },
-            { path: `${s.groups}/:groupId/compartilhamentos`, element: <GroupSharesSettingsPage /> },
-            { path: `${s.groups}/:groupId/:memberUserId`, element: <GroupMemberSharedPage /> },
             { path: s.settings, element: <SettingsPage /> },
             { path: s.profile, element: <ProfilePage /> },
           ],

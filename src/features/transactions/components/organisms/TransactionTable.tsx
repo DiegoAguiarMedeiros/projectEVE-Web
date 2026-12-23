@@ -33,7 +33,6 @@ import Chips from "src/shared/ui/atoms/chip/chip";
 import { TransactionForm } from "src/features/transactions/components/organisms/TransactionForm";
 import { QuickEntryDialog } from "src/features/transactions/components/organisms/QuickEntryDialog";
 import { TransactionEntriesModal } from "src/features/transactions/components/organisms/TransactionEntriesModal";
-import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import { useCurrency } from "src/hooks/useCurrency";
 import { Pagination } from "src/types/Pagination";
 import {
@@ -99,7 +98,6 @@ function ExpandableTransactionRow({
     const { t } = useTranslation();
     const { symbol, format } = useCurrency();
     const [editTxOpen, setEditTxOpen] = useState(false);
-    const [shareTxOpen, setShareTxOpen] = useState(false);
     const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     const [editingEntry, setEditingEntry] = useState<TransactionEntry | null>(null);
 
@@ -422,14 +420,6 @@ function ExpandableTransactionRow({
                 showEnvelopeSelector={showEnvelope}
                 externalOpen={editTxOpen}
                 onExternalClose={() => setEditTxOpen(false)}
-            />
-
-            <ShareWithGroupModal
-                open={shareTxOpen}
-                onClose={() => setShareTxOpen(false)}
-                resourceType="transaction"
-                resourceId={id}
-                resourceLabel={translatedDesc}
             />
 
             {supportsEntries && (

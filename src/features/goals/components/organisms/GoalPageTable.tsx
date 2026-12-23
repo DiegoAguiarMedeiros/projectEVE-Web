@@ -23,7 +23,6 @@ import { TableToolbar } from "src/shared/ui/organisms/table/TableToolbar";
 import SkeletonLoading from "src/shared/ui/atoms/skeleton/SkeletonLoading";
 import { GoalsForm } from "src/features/goals/components/organisms/GoalForm";
 import { GoalEvolutionModal } from "src/features/goals/components/organisms/GoalEvolutionModal";
-import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import { useDeleteGoals } from "src/features/goals/api/useDeleteGoals";
 import { useDeleteAllGoals } from "src/features/goals/api/useDeleteAllGoals";
 import { useTranslation } from "react-i18next";
@@ -53,7 +52,6 @@ export function GoalPageTable({ goals, goalsEnvelope, table, readOnly = false, c
     const cumulativeTotal = cumulativeTotalOverride ?? ownCumulativeTotal;
 
     const [evolutionGoal, setEvolutionGoal] = useState<Goals | null>(null);
-    const [sharingGoal, setSharingGoal] = useState<Goals | null>(null);
 
     const deleteGoalMutation = useDeleteGoals();
     const deleteAllGoalsMutation = useDeleteAllGoals();
@@ -89,13 +87,6 @@ export function GoalPageTable({ goals, goalsEnvelope, table, readOnly = false, c
                 readOnly={readOnly}
                 extraActions={
                     <>
-                        {!readOnly && (
-                            <Tooltip title={t("groups.share.action")}>
-                                <IconButton size="small" onClick={(e) => { e.stopPropagation(); setSharingGoal(row); }}>
-                                    <Iconify icon="solar:share-bold" />
-                                </IconButton>
-                            </Tooltip>
-                        )}
                         <Tooltip title={t("goals_page.actions.view_evolution")}>
                             <IconButton size="small" onClick={(e) => { e.stopPropagation(); setEvolutionGoal(row); }}>
                                 <Iconify icon="solar:chart-2-bold" />
@@ -223,13 +214,6 @@ export function GoalPageTable({ goals, goalsEnvelope, table, readOnly = false, c
                     onClose={() => setEvolutionGoal(null)}
                 />
             )}
-            <ShareWithGroupModal
-                open={Boolean(sharingGoal)}
-                onClose={() => setSharingGoal(null)}
-                resourceType="goal"
-                resourceId={sharingGoal?.id}
-                resourceLabel={sharingGoal?.description}
-            />
         </Box>
     );
 }

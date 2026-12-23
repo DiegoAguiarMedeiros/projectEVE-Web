@@ -24,7 +24,6 @@ import SkeletonLoading from "src/shared/ui/atoms/skeleton/SkeletonLoading";
 import { DebtForm } from "src/features/debts/components/organisms/DebtForm";
 import { DebtInstallmentsModal } from "src/features/debts/components/organisms/DebtInstallmentsModal";
 import { DebtEvolutionModal } from "src/features/debts/components/organisms/DebtEvolutionModal";
-import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import { useDeleteDebts } from "src/features/debts/api/useDeleteDebts";
 import { useDeleteAllDebts } from "src/features/debts/api/useDeleteAllDebts";
 import { useTranslation } from "react-i18next";
@@ -53,7 +52,6 @@ export function DebtPageTable({ debts, debtSummary, envelopes, table, readOnly =
 
     const [installmentsDebt, setInstallmentsDebt] = useState<Debts | null>(null);
     const [evolutionDebt, setEvolutionDebt] = useState<Debts | null>(null);
-    const [sharingDebt, setSharingDebt] = useState<Debts | null>(null);
 
     const deleteDebtMutation = useDeleteDebts();
     const deleteAllDebtsMutation = useDeleteAllDebts();
@@ -104,13 +102,6 @@ export function DebtPageTable({ debts, debtSummary, envelopes, table, readOnly =
                 readOnly={readOnly}
                 extraActions={
                     <>
-                        {!readOnly && (
-                            <Tooltip title={t("groups.share.action")}>
-                                <IconButton size="small" onClick={(e) => { e.stopPropagation(); setSharingDebt(row); }}>
-                                    <Iconify icon="solar:share-bold" />
-                                </IconButton>
-                            </Tooltip>
-                        )}
                         <Tooltip title={t("debts_page.actions.view_installments")}>
                             <IconButton size="small" onClick={(e) => { e.stopPropagation(); setInstallmentsDebt(row); }}>
                                 <Iconify icon="solar:list-bold" />
@@ -254,13 +245,6 @@ export function DebtPageTable({ debts, debtSummary, envelopes, table, readOnly =
                     onClose={() => setEvolutionDebt(null)}
                 />
             )}
-            <ShareWithGroupModal
-                open={Boolean(sharingDebt)}
-                onClose={() => setSharingDebt(null)}
-                resourceType="debt"
-                resourceId={sharingDebt?.id}
-                resourceLabel={sharingDebt?.description}
-            />
         </Box>
     );
 }

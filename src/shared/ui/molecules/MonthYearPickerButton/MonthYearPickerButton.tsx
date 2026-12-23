@@ -51,10 +51,12 @@ export const MonthYearPickerButton: React.FC<MonthYearPickerButtonProps> = ({ da
     const reprocessMonthMutation = useReprocessMonth();
 
     const currentYear = new Date().getFullYear();
-    const yearRangeStart = processedYears.length > 0 ? processedYears[0] : year;
+    const yearRangeStart = processedYears.length > 0
+        ? Math.min(processedYears[0], currentYear - 1)
+        : currentYear - 1;
     const yearRangeEnd = processedYears.length > 0
-        ? Math.max(processedYears[processedYears.length - 1] + 1, currentYear)
-        : year;
+        ? Math.max(processedYears[processedYears.length - 1] + 1, currentYear + 1)
+        : currentYear + 1;
     const allYears = Array.from({ length: yearRangeEnd - yearRangeStart + 1 }, (_, i) => yearRangeStart + i);
 
     const isMonthProcessed = useCallback((y: number, m: number): boolean => {
@@ -65,10 +67,6 @@ export const MonthYearPickerButton: React.FC<MonthYearPickerButtonProps> = ({ da
 
     const isPrevDisabled = selectedYear === yearRangeStart && selectedMonth === 1;
     const isNextDisabled = selectedYear === yearRangeEnd && selectedMonth === 12;
-
-    if (processedYears.length === 0) {
-        return (<Button variant="contained" color="primary" disabled>{months[month - 1]}/{year}</Button>)
-    }
 
     const handleClose = () => setAnchorEl(null);
 

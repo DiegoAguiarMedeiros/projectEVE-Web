@@ -1,6 +1,6 @@
 import React from 'react';
-import { Card, Box, Typography, IconButton, Switch, Tooltip } from '@mui/material';
-import { Edit as EditIcon, Delete as DeleteIcon, Share as ShareIcon } from '@mui/icons-material';
+import { Card, Box, Typography, IconButton, Switch } from '@mui/material';
+import { Edit as EditIcon, Delete as DeleteIcon } from '@mui/icons-material';
 import { useTheme, alpha } from '@mui/material/styles';
 import { getContrastColor, adjustBrightness } from 'src/utils/colorUtils';
 import { useNavigate } from "react-router-dom";
@@ -13,10 +13,9 @@ interface RealEnvelopesCardProps {
     envelope: Envelopes;
     activeCard: boolean;
     fullWidth?: boolean;
-    onShare?: () => void;
 }
 
-export const RealEnvelopesCard: React.FC<RealEnvelopesCardProps> = ({ envelope, activeCard, fullWidth, onShare }) => {
+export const RealEnvelopesCard: React.FC<RealEnvelopesCardProps> = ({ envelope, activeCard, fullWidth }) => {
     const { t } = useTranslation();
     const theme = useTheme();
     const textColor = getContrastColor(envelope.color);
@@ -152,30 +151,6 @@ export const RealEnvelopesCard: React.FC<RealEnvelopesCardProps> = ({ envelope, 
                 />
 
                 {/* Content Layer */}
-                {activeCard && onShare && (
-                    <Tooltip title={t("groups.share.action")}>
-                        <IconButton
-                            size="small"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onShare();
-                            }}
-                            sx={{
-                                position: 'absolute',
-                                top: 6,
-                                right: 6,
-                                zIndex: 15,
-                                color: textColor,
-                                bgcolor: 'rgba(0,0,0,0.2)',
-                                '&:hover': { bgcolor: 'rgba(0,0,0,0.35)' },
-                                width: 28,
-                                height: 28,
-                            }}
-                        >
-                            <ShareIcon sx={{ fontSize: 16 }} />
-                        </IconButton>
-                    </Tooltip>
-                )}
                 <Box
                     sx={{
                         position: 'relative',

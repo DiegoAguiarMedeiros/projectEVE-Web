@@ -10,7 +10,7 @@ import Stepper from "@mui/material/Stepper";
 import StepLabel from "@mui/material/StepLabel";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
-import { Alert, useMediaQuery } from "@mui/material";
+import { useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { ChipTabs } from "src/shared/ui/molecules/chip-tabs";
 
@@ -75,16 +75,9 @@ export function CompleteRegistrationView() {
   const { data: debts } = useListDebts(debtsTable);
   const { data: creditCards } = useListCreditCards(creditCardsTable);
 
-  const envelopeAllocation = React.useMemo(() => {
-    if (!envelopes) return 0;
-    return Number.parseFloat(envelopes.reduce((acc, item) => acc + item.percentage, 0).toFixed(2));
-  }, [envelopes]);
-
-  const canFinish = envelopeAllocation === 100;
   const isLastStep = activeStep === steps.length - 1;
 
   const handleFinish = () => {
-    if (!canFinish) return;
     completeRegistration();
   };
 
@@ -156,16 +149,6 @@ export function CompleteRegistrationView() {
           {t('complete_registration.subtitle')}
         </Typography>
 
-        {!canFinish && (
-          <Alert
-            severity="warning"
-            variant="filled"
-            sx={{ mb: 2, width: "100%", fontSize: "0.95rem", fontWeight: 600 }}
-          >
-            {t('complete_registration.allocation_warning')}
-          </Alert>
-        )}
-
         {isMobile ? (
           <Box sx={{ width: "100%", mb: 2 }}>
             <ChipTabs
@@ -211,7 +194,7 @@ export function CompleteRegistrationView() {
             <Button
               variant="contained"
               onClick={handleFinish}
-              disabled={!canFinish || isPending}
+              disabled={isPending}
               loading={isPending}
             >
               {t('complete_registration.finish')}

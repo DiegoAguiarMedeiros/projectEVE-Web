@@ -1,9 +1,10 @@
 import React from 'react';
-import { Box, Card, Typography } from '@mui/material';
+import { Box, Card, Chip, Typography } from '@mui/material';
 import { alpha } from "@mui/material/styles";
 import { Envelopes } from 'src/types/Envelopes';
 import { useTranslation } from "react-i18next";
 import { IncomeStore } from "src/store/useIncomeStore";
+import { fCurrency } from "src/utils/format-number";
 import EnvelopeAlert from './EnvelopeAlert';
 
 interface EnvelopeCardProps {
@@ -15,7 +16,10 @@ export const EnvelopeCard: React.FC<EnvelopeCardProps> = ({ envelope, handleActi
     const { t } = useTranslation();
     const softenedColor = alpha(envelope.color, 0.7);
     const income = IncomeStore((state) => state.income);
-    const envelopeValue = (envelope.percentage / 100) * income;
+    const isFixed = envelope.allocationType === 'fixed' || envelope.name === 'debts';
+    const envelopeValue = isFixed
+        ? (envelope.fixedAmount ?? (envelope.percentage / 100) * income)
+        : (envelope.percentage / 100) * income;
     return (<Card
         key={envelope.id}
         sx={{
@@ -42,9 +46,17 @@ export const EnvelopeCard: React.FC<EnvelopeCardProps> = ({ envelope, handleActi
             <Box
                 sx={{
                     display: 'flex',
+                    alignItems: 'center',
                     gap: 1,
                 }}
             >
+                {isFixed && (
+                    <Chip
+                        size="small"
+                        label={t('settings.envelope.fixed_badge')}
+                        sx={{ height: 20, fontSize: '0.7rem', fontWeight: 700 }}
+                    />
+                )}
                 {envelope.minAmount && <EnvelopeAlert minAmount={envelope.minAmount} envelopeValue={envelopeValue} />}
             </Box>
         </Box>
@@ -63,7 +75,7 @@ export const EnvelopeCard: React.FC<EnvelopeCardProps> = ({ envelope, handleActi
                 <Box
                     sx={{
                         height: '100%',
-                        width: `${envelope.percentage}%`,
+                        width: isFixed ? '100%' : `${envelope.percentage}%`,
                         bgcolor: softenedColor,
                         borderRadius: 1,
                         transition: 'width 0.5s ease-out'
@@ -83,7 +95,7 @@ export const EnvelopeCard: React.FC<EnvelopeCardProps> = ({ envelope, handleActi
                         textAlign: 'center'
                     }}
                 >
-                    {Number.parseFloat(envelope.percentage.toFixed(2))}%
+                    {isFixed ? fCurrency(envelopeValue) : `${Number.parseFloat(envelope.percentage.toFixed(2))}%`}
                 </Typography>
             </Box>
         </Box>

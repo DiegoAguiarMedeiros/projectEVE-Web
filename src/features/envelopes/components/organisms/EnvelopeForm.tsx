@@ -1,8 +1,8 @@
-import { Box, Button, InputAdornment, Slider, TextField, Typography } from "@mui/material";
+import { Box, Button, InputAdornment, Slider, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { CurrencyInput } from "src/shared/ui/molecules/CurrencyInput";
 import { useEffect, useState } from "react";
 import TransitionsModal from "src/shared/ui/organisms/transitionsModal/transitionsModal";
-import { Envelopes } from "src/types/Envelopes";
+import { EnvelopeAllocationType, Envelopes } from "src/types/Envelopes";
 import { useCreateEnvelopes } from "src/features/envelopes/api/useCreateEnvelopes";
 import { useDeleteEnvelope } from "src/features/envelopes/api/useDeleteEnvelopes";
 import { useUpdateEnvelopes } from "src/features/envelopes/api/useUpdateEnvelopes";
@@ -31,37 +31,49 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
     const [name, setName] = useState('');
     const [errorName, setErrorName] = useState<string | null>(null);
     const [color, setColor] = useState('#4ECDC4');
+    const [allocationType, setAllocationType] = useState<EnvelopeAllocationType>('percentage');
     const [percentage, setPercentage] = useState(0);
     const [valueInput, setValueInput] = useState('');
+    const [fixedAmountInput, setFixedAmountInput] = useState('');
 
     const isEditing = Boolean(data?.id);
     const isDebts = data?.name === 'debts';
     const isProtected = data?.name === 'debts' || data?.name === 'goals';
+    const isFixedMode = !isDebts && allocationType === 'fixed';
 
     const income = IncomeStore((state) => state.income);
 
     const usedByOthers = (allEnvelopes ?? [])
-        .filter(e => e.id !== data?.id)
+        .filter(e => e.id !== data?.id && e.allocationType !== 'fixed')
         .reduce((s, e) => s + e.percentage, 0);
     const maxPercentage = Math.max(0, 100 - usedByOthers);
     const availablePercentage = Number.parseFloat(maxPercentage.toFixed(2));
 
-    const computedValue = (percentage / 100) * income;
+    const computedValue = isDebts && data?.fixedAmount != null
+        ? data.fixedAmount
+        : (percentage / 100) * income;
     const maxValue = Number(((maxPercentage / 100) * income).toFixed(2));
-    const isValueAboveMax = !isDebts && Number(valueInput || 0) > maxValue;
+    const isValueAboveMax = !isDebts && !isFixedMode && income > 0 && Number(valueInput || 0) > maxValue;
+    const parsedFixedAmount = Number.parseFloat(fixedAmountInput || '0');
+    const isFixedInvalid = isFixedMode && (Number.isNaN(parsedFixedAmount) || parsedFixedAmount < 0);
 
     useEffect(() => {
         if (open) {
             if (data) {
                 setName(data.name);
                 setColor(data.color || '#4ECDC4');
+                const nextType: EnvelopeAllocationType = data.allocationType === 'fixed' ? 'fixed' : 'percentage';
+                setAllocationType(nextType);
                 setPercentage(data.percentage);
                 setValueInput(income > 0 ? ((data.percentage / 100) * income).toFixed(2) : '');
+                setFixedAmountInput(data.fixedAmount != null ? Number(data.fixedAmount).toFixed(2) : '');
             } else {
                 setName('');
                 setColor('#1877F2');
+                setAllocationType('percentage');
                 setPercentage(0);
                 setValueInput('');
+                setFixedAmountInput('');
             }
             setErrorName(null);
             setError(null);
@@ -92,7 +104,7 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
     const deleteMutation = useDeleteEnvelope();
 
     const handleSubmit = async () => {
-        if (isValueAboveMax) return;
+        if (isValueAboveMax || isFixedInvalid) return;
 
         if (!isEditing) {
             const trimmedName = name.trim();
@@ -106,19 +118,26 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
         setIsPending(true);
         setError(null);
 
+        const nextPercentage = isFixedMode ? 0 : percentage;
+        const nextFixedAmount = isFixedMode ? Math.max(0, Number.parseFloat(fixedAmountInput || '0') || 0) : null;
+
         try {
             if (isEditing && data) {
                 await updateMutation.mutateAsync({
                     id: data.id,
                     name: data.name,
                     color,
-                    percentage,
+                    percentage: nextPercentage,
+                    allocationType: isDebts ? 'fixed' : allocationType,
+                    fixedAmount: isDebts ? (data.fixedAmount ?? null) : nextFixedAmount,
                 });
             } else {
                 await createMutation.mutateAsync({
                     name: name.trim(),
                     color,
-                    percentage,
+                    percentage: nextPercentage,
+                    allocationType,
+                    fixedAmount: nextFixedAmount,
                     order: (allEnvelopes?.length ?? 0) + 1,
                 });
             }
@@ -168,7 +187,7 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
                         variant="outlined"
                         color="primary"
                         onClick={handleSubmit}
-                        disabled={isPending || isValueAboveMax || (!isDebts && Number.parseFloat((percentage + usedByOthers).toFixed(2)) > 100)}
+                        disabled={isPending || isValueAboveMax || isFixedInvalid || (!isDebts && !isFixedMode && Number.parseFloat((percentage + usedByOthers).toFixed(2)) > 100)}
                         startIcon={<SaveIcon sx={{ fontSize: 20 }} />}
                     >
                         {isEditing ? t('settings.envelope.save') : t('common.add')}
@@ -229,68 +248,113 @@ export function EnvelopeForm({ buttonLabel, buttonIcon, data, open, handleOpen, 
                     </Box>
 
                     <Box sx={{ flex: '1 0 0', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <Typography variant="subtitle2">{t('settings.envelope.percentage', { count: Number.parseFloat(percentage.toFixed(2)) })}</Typography>
-                            {!isDebts && <Typography variant="caption" color="text.secondary">{availablePercentage}% disponível</Typography>}
-                        </Box>
-                        {income > 0 && !isDebts && (
-                            <CurrencyInput
-                                size="small"
-                                value={valueInput}
-                                onChange={handleValueInputChange}
-                                label={t('settings.envelope.value_input')}
-                                error={isValueAboveMax}
-                                helperText={isValueAboveMax ? t('settings.envelope.max_value_exceeded', { value: fCurrency(maxValue) }) : undefined}
-                                slotProps={{
-                                    input: {
-                                        endAdornment: (
-                                            data?.minAmount ?
-                                                <InputAdornment position="end">
-                                                    <EnvelopeAlert minAmount={data.minAmount} envelopeValue={Number(valueInput)} />
-                                                </InputAdornment>
-                                                : null
-                                        ),
-                                    },
-                                }}
-                            />
+                        {!isDebts && (
+                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                                <Typography variant="subtitle2">{t('settings.envelope.allocation_mode')}</Typography>
+                                <ToggleButtonGroup
+                                    exclusive
+                                    size="small"
+                                    fullWidth
+                                    value={allocationType}
+                                    onChange={(_, val: EnvelopeAllocationType | null) => {
+                                        if (val) setAllocationType(val);
+                                    }}
+                                >
+                                    <ToggleButton value="percentage">
+                                        {t('settings.envelope.mode_percentage')}
+                                    </ToggleButton>
+                                    <ToggleButton value="fixed">
+                                        {t('settings.envelope.mode_fixed')}
+                                    </ToggleButton>
+                                </ToggleButtonGroup>
+                            </Box>
                         )}
-                        {income > 0 && isDebts && (
-                            <Typography variant="caption" color="text.secondary">
-                                {t('settings.envelope.salary_value', { value: fCurrency(computedValue) })}
-                            </Typography>
+
+                        {isDebts ? (
+                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                                <Typography variant="subtitle2">
+                                    {t('settings.envelope.fixed_amount_label')}: {fCurrency(computedValue)}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    {t('settings.envelope.debts_locked_hint')}
+                                </Typography>
+                            </Box>
+                        ) : isFixedMode ? (
+                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                                <CurrencyInput
+                                    size="small"
+                                    value={fixedAmountInput}
+                                    onChange={setFixedAmountInput}
+                                    label={t('settings.envelope.fixed_amount_label')}
+                                    slotProps={{
+                                        input: {
+                                            endAdornment: (
+                                                data?.minAmount ?
+                                                    <InputAdornment position="end">
+                                                        <EnvelopeAlert minAmount={data.minAmount} envelopeValue={Number(fixedAmountInput || 0)} />
+                                                    </InputAdornment>
+                                                    : null
+                                            ),
+                                        },
+                                    }}
+                                />
+                                <Typography variant="caption" color="text.secondary">
+                                    {t('settings.envelope.fixed_amount_hint')}
+                                </Typography>
+                            </Box>
+                        ) : (
+                            <>
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <Typography variant="subtitle2">{t('settings.envelope.percentage', { count: Number.parseFloat(percentage.toFixed(2)) })}</Typography>
+                                    <Typography variant="caption" color="text.secondary">{availablePercentage}% disponível</Typography>
+                                </Box>
+                                {income > 0 && (
+                                    <CurrencyInput
+                                        size="small"
+                                        value={valueInput}
+                                        onChange={handleValueInputChange}
+                                        label={t('settings.envelope.value_input')}
+                                        error={isValueAboveMax}
+                                        helperText={isValueAboveMax ? t('settings.envelope.max_value_exceeded', { value: fCurrency(maxValue) }) : undefined}
+                                        slotProps={{
+                                            input: {
+                                                endAdornment: (
+                                                    data?.minAmount ?
+                                                        <InputAdornment position="end">
+                                                            <EnvelopeAlert minAmount={data.minAmount} envelopeValue={Number(valueInput)} />
+                                                        </InputAdornment>
+                                                        : null
+                                                ),
+                                            },
+                                        }}
+                                    />
+                                )}
+                                <Slider
+                                    value={percentage}
+                                    onChange={handleSliderChange}
+                                    min={0}
+                                    max={maxPercentage}
+                                    step={0.01}
+                                    marks={[
+                                        { value: 0, label: '0%' },
+                                        { value: maxPercentage, label: `${availablePercentage}%` }
+                                    ]}
+                                    valueLabelDisplay="auto"
+                                    valueLabelFormat={(v) => `${Number.parseFloat(v.toFixed(2))}%`}
+                                    sx={{
+                                        '& .MuiSlider-thumb': {
+                                            bgcolor: color,
+                                        },
+                                        '& .MuiSlider-track': {
+                                            bgcolor: color,
+                                        },
+                                        '& .MuiSlider-rail': {
+                                            opacity: 0.3,
+                                        }
+                                    }}
+                                />
+                            </>
                         )}
-                        <Slider
-                            value={percentage}
-                            onChange={handleSliderChange}
-                            min={0}
-                            max={isDebts ? 100 : maxPercentage}
-                            step={0.01}
-                            disabled={isDebts}
-                            marks={[
-                                { value: 0, label: '0%' },
-                                ...(isDebts ? [
-                                    { value: 25, label: '25%' },
-                                    { value: 50, label: '50%' },
-                                    { value: 75, label: '75%' },
-                                    { value: 100, label: '100%' }
-                                ] : [
-                                    { value: maxPercentage, label: `${availablePercentage}%` }
-                                ])
-                            ]}
-                            valueLabelDisplay="auto"
-                            valueLabelFormat={(v) => `${Number.parseFloat(v.toFixed(2))}%`}
-                            sx={{
-                                '& .MuiSlider-thumb': {
-                                    bgcolor: color,
-                                },
-                                '& .MuiSlider-track': {
-                                    bgcolor: color,
-                                },
-                                '& .MuiSlider-rail': {
-                                    opacity: 0.3,
-                                }
-                            }}
-                        />
                     </Box>
                 </Box>
 

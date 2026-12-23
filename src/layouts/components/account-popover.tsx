@@ -12,8 +12,7 @@ import { useTheme } from "@mui/material";
 
 import { useRouter } from "src/routes/hooks";
 import { useUser } from "src/features/profile/api/useUser";
-
-import { _myAccount } from "src/_mock";
+import { getProfileAvatarSrc } from "src/features/profile/constants/avatars";
 
 import { AccountPopoverMenu } from "src/layouts/components/account-popover-menu";
 
@@ -56,7 +55,7 @@ export function AccountPopover({ data = [], sx, ...other }: AccountPopoverProps)
         }}
         {...other}
       >
-        <Avatar src={_myAccount.photoURL} alt={user?.name} sx={{ width: 1, height: 1 }}>
+        <Avatar src={getProfileAvatarSrc(user?.avatar)} alt={user?.name} sx={{ width: 1, height: 1 }}>
           {user?.name?.charAt(0).toUpperCase()}
         </Avatar>
       </IconButton>
@@ -74,14 +73,32 @@ export function AccountPopover({ data = [], sx, ...other }: AccountPopoverProps)
         }}
 
       >
-        <Box sx={{ p: 2, pb: 1.5, backgroundColor: (theme) => theme.palette.background.neutral }}>
-          <Typography variant="subtitle2" noWrap>
-            {user?.name}
-          </Typography>
+        <Box
+          sx={{
+            p: 2,
+            pb: 1.5,
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+            backgroundColor: (theme) => theme.palette.background.neutral,
+          }}
+        >
+          <Avatar
+            src={getProfileAvatarSrc(user?.avatar)}
+            alt={user?.name}
+            sx={{ width: 36, height: 36, flexShrink: 0 }}
+          >
+            {user?.name?.charAt(0).toUpperCase()}
+          </Avatar>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="subtitle2" noWrap>
+              {user?.name}
+            </Typography>
 
-          <Typography variant="body2" sx={{ color: "text.secondary" }} noWrap>
-            {user?.email}
-          </Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary" }} noWrap>
+              {user?.email}
+            </Typography>
+          </Box>
         </Box>
 
         <Divider sx={{ borderStyle: "dashed" }} />

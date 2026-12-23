@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import {
   Avatar,
   Box,
@@ -21,40 +21,36 @@ import {
 } from "@mui/material";
 import {
   Add,
+  CallSplit,
   DeleteOutline,
   EditOutlined,
   ExitToApp,
   Groups as GroupsIcon,
   PersonAdd,
-  Share,
 } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
 import { DashboardContent } from "src/layouts/dashboard";
 import { ChipTabs } from "src/shared/ui/molecules/chip-tabs/ChipTabs";
 import { useUser } from "src/features/profile/api/useUser";
-import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
-import { usePaths } from "src/hooks/usePaths";
+import { getProfileAvatarSrc } from "src/features/profile/constants/avatars";
 import { Group } from "src/types/Groups";
 import {
   useDeleteGroup,
   useGroupInvitations,
-  useGroupShares,
+  useGroupSplits,
   useMyGroups,
   useRemoveMember,
   useRespondInvitation,
 } from "../api/useGroups";
 import { CreateEditGroupModal } from "../components/CreateEditGroupModal";
+import { GroupSplitsSection } from "../components/GroupSplitsSection";
 import { InviteMemberModal } from "../components/InviteMemberModal";
-import { SharedResourcesSection } from "../components/SharedResourcesSection";
 
 export function GroupsView() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const paths = usePaths();
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: currentUser } = useUser();
-  const { month, year } = SelectedMonthYearStore();
 
   const { data: groups = [], isLoading: groupsLoading } = useMyGroups();
   const { data: invitations = [] } = useGroupInvitations();
@@ -91,12 +87,12 @@ export function GroupsView() {
     [groups, selectedGroupId]
   );
 
-  const { data: sharesData } = useGroupShares(activeGroup?.id, year, month);
+  const { data: splits = [], isLoading: splitsLoading } = useGroupSplits(activeGroup?.id);
 
   const isOwner = activeGroup?.ownerId === currentUser?.id;
 
   const tabItems = [
-    { label: t("groups.tabs.shared"), index: 1, icon: <Share fontSize="small" /> },
+    { label: t("groups.tabs.splits"), index: 1, icon: <CallSplit fontSize="small" /> },
     { label: t("groups.tabs.members"), index: 2, icon: <GroupsIcon fontSize="small" /> },
   ];
 
@@ -401,17 +397,10 @@ export function GroupsView() {
                   )}
 
                   {activeTab === 0 && (
-                    <SharedResourcesSection
-                      group={activeGroup}
+                    <GroupSplitsSection
+                      splits={splits}
+                      isLoading={splitsLoading}
                       currentUserId={currentUser?.id}
-                      sharedWithMe={sharesData?.sharedWithMe ?? []}
-                      myShares={sharesData?.myShares ?? []}
-                      onOpenShareModal={() =>
-                        navigate(`${paths.groups}/${activeGroup.id}/compartilhamentos`)
-                      }
-                      onSelectMember={(memberUserId) =>
-                        navigate(`${paths.groups}/${activeGroup.id}/${memberUserId}`)
-                      }
                     />
                   )}
 
@@ -439,28 +428,13 @@ export function GroupsView() {
                         {activeGroup.members.map((member) => {
                           const canRemove =
                             isOwner && member.userId !== activeGroup.ownerId;
-                          const canViewShared =
-                            member.status === "accepted" &&
-                            member.userId !== currentUser?.id;
                           return (
                             <Card
                               key={member.id}
                               variant="outlined"
-                              onClick={
-                                canViewShared
-                                  ? () =>
-                                      navigate(
-                                        `${paths.groups}/${activeGroup.id}/${member.userId}`
-                                      )
-                                  : undefined
-                              }
                               sx={{
                                 px: 2,
                                 py: 1.5,
-                                cursor: canViewShared ? "pointer" : "default",
-                                "&:hover": canViewShared
-                                  ? { bgcolor: "action.hover" }
-                                  : undefined,
                               }}
                             >
                               <Stack
@@ -474,7 +448,11 @@ export function GroupsView() {
                                   spacing={1.5}
                                   alignItems="center"
                                 >
-                                  <Avatar sx={{ width: 36, height: 36 }}>
+                                  <Avatar
+                                    src={getProfileAvatarSrc(member.avatar)}
+                                    alt={member.name}
+                                    sx={{ width: 36, height: 36 }}
+                                  >
                                     {(member.name || "?")[0]?.toUpperCase()}
                                   </Avatar>
                                   <Box>

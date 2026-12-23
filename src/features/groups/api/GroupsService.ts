@@ -4,11 +4,8 @@ import {
   Group,
   GroupInvitation,
   GroupMember,
-  GroupShare,
-  GroupSharesResponse,
+  GroupSplitTransaction,
   GroupTransfer,
-  SharedResourceType,
-  ShareItemPayload,
   TransferGroupFundsPayload,
   UpdateGroupPayload,
 } from "src/types/Groups";
@@ -39,27 +36,8 @@ export const inviteGroupMember = (groupId: string, email: string) =>
 export const removeGroupMember = (groupId: string, memberUserId: string) =>
   api.delete<void>(`/groups/${groupId}/members/${memberUserId}`);
 
-export const shareItemWithGroup = ({
-  groupId,
-  ...payload
-}: ShareItemPayload) =>
-  api.post<GroupShare[]>(`/groups/${groupId}/shares`, payload);
-
-export const listGroupShares = (groupId: string, year: number, month: number) =>
-  api.get<GroupSharesResponse>(`/groups/${groupId}/shares`, {
-    params: { year, month },
-  });
-
-export const listResourceShares = (
-  resourceType: SharedResourceType,
-  resourceId: string
-) =>
-  api.get<GroupShare[]>("/groups/shares/by-resource", {
-    params: { resourceType, resourceId },
-  });
-
-export const unshareGroupItem = (groupId: string, shareId: string) =>
-  api.delete<void>(`/groups/${groupId}/shares/${shareId}`);
+export const listGroupSplits = (groupId: string) =>
+  api.get<GroupSplitTransaction[]>(`/groups/${groupId}/splits`);
 
 export const transferGroupFunds = ({
   groupId,

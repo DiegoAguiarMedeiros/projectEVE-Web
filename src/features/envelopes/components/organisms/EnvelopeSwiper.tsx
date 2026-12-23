@@ -9,7 +9,6 @@ import { ITable } from "src/shared/hooks/useTable";
 import { fCurrency } from "src/utils/format-number";
 import { TransactionDisplay } from "src/features/transactions/components/organisms/TransactionDisplay";
 import { RealEnvelopesCard } from "src/features/envelopes/components/molecules/RealEnvelopeCard";
-import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 
 type SwiperEnvelopProps = {
   envelopes: Envelopes[];
@@ -45,7 +44,6 @@ export default function SwiperEnvelop({
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const [isDragging, setIsDragging] = useState(false);
-  const [sharingEnvelope, setSharingEnvelope] = useState<Envelopes | null>(null);
   const [startX, setStartX] = useState(0);
   const [scrollLeft, setScrollLeft] = useState(0);
   const dragDistance = useRef(0);
@@ -202,7 +200,6 @@ export default function SwiperEnvelop({
                 envelope={envelope}
                 activeCard={envelopeActived === envelope.id}
                 fullWidth
-                onShare={readOnly ? undefined : () => setSharingEnvelope(envelope)}
               />
             </Grid>
           </Box>
@@ -295,16 +292,6 @@ export default function SwiperEnvelop({
           typeFilter={typeFilter}
           onTypeFilterChange={onTypeFilterChange}
           readOnly={readOnly}
-        />
-      )}
-
-      {!readOnly && (
-        <ShareWithGroupModal
-          open={Boolean(sharingEnvelope)}
-          onClose={() => setSharingEnvelope(null)}
-          resourceType="envelope"
-          resourceId={sharingEnvelope?.id}
-          resourceLabel={sharingEnvelope?.name}
         />
       )}
     </Box>

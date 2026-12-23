@@ -16,13 +16,11 @@ import {
     ArrowUpward,
     Delete,
     Edit,
-    Share,
 } from "@mui/icons-material";
 import { alpha } from "@mui/material/styles";
 import { TransactionForm } from "src/features/transactions/components/organisms/TransactionForm";
 import { QuickEntryDialog } from "src/features/transactions/components/organisms/QuickEntryDialog";
 import { TransactionEntriesModal } from "src/features/transactions/components/organisms/TransactionEntriesModal";
-import { ShareWithGroupModal } from "src/features/groups/components/ShareWithGroupModal";
 import {
     TransactionEntry,
     Transactions,
@@ -80,7 +78,6 @@ function TransactionItem({
 }: TransactionItemProps) {
     const { t } = useTranslation();
     const [editOpen, setEditOpen] = useState(false);
-    const [shareOpen, setShareOpen] = useState(false);
     const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     const [editingEntry, setEditingEntry] = useState<TransactionEntry | null>(null);
 
@@ -341,11 +338,6 @@ function TransactionItem({
                                         ]
                                       : []),
                                   {
-                                      label: t("groups.share.action"),
-                                      icon: <Share fontSize="small" />,
-                                      onClick: () => setShareOpen(true),
-                                  },
-                                  {
                                       label: t("common.edit"),
                                       icon: <Edit fontSize="small" />,
                                       onClick: () => setEditOpen(true),
@@ -369,14 +361,6 @@ function TransactionItem({
                 showEnvelopeSelector={showEnvelope}
                 externalOpen={editOpen}
                 onExternalClose={() => setEditOpen(false)}
-            />
-
-            <ShareWithGroupModal
-                open={shareOpen}
-                onClose={() => setShareOpen(false)}
-                resourceType="transaction"
-                resourceId={transaction.id}
-                resourceLabel={translatedDesc}
             />
 
             {supportsEntries && (
