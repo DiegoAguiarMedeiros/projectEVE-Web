@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback } from "react";
 
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
@@ -26,32 +26,82 @@ export function SignInView() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [errorEmail, setErrorEmail] = useState<string | null>(null);
+  const [errorPassword, setErrorPassword] = useState<string | null>(null);
 
-  const { mutate: login, isPending, error } = useLogin(() => {
+  const { mutate: login, isPending } = useLogin(() => {
     router.push(paths.home);
   });
 
-  const handleSubmit = useCallback(() => {
-    login({
-      email,
-      password,
-      locale: i18n.language,
-    });
-  }, [login, email, password, i18n]);
-
-  const errorKey = useMemo(() => {
-    if (!error) return null;
-    const axiosError = error as AxiosError<{ message: string }>;
-    return axiosError?.response?.data?.message ?? 'auth.login_error';
-  }, [error]);
-
-  const isEmailNotVerified = errorKey === 'auth.errors.email_not_verified';
-
-  useEffect(() => {
-    if (isEmailNotVerified) {
-      router.push(`${paths.verifyEmail}?pending=true`);
+  const validateEmail = useCallback(() => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email.trim()) {
+      setErrorEmail(t('auth.validation.email_required'));
+      return false;
     }
-  }, [isEmailNotVerified, router]);
+    if (!emailRegex.test(email.trim())) {
+      setErrorEmail(t('auth.validation.email_invalid'));
+      return false;
+    }
+    setErrorEmail(null);
+    return true;
+  }, [email, t]);
+
+  const validatePassword = useCallback(() => {
+    if (!password.trim()) {
+      setErrorPassword(t('auth.validation.password_required'));
+      return false;
+    }
+    if (password.length < 8) {
+      setErrorPassword(t('auth.validation.password_min_length'));
+      return false;
+    }
+    setErrorPassword(null);
+    return true;
+  }, [password, t]);
+
+  const handleSubmit = useCallback(() => {
+    const isEmailValid = validateEmail();
+    const isPasswordValid = validatePassword();
+    if (!isEmailValid || !isPasswordValid) {
+      return;
+    }
+
+    login(
+      {
+        email: email.trim(),
+        password,
+        locale: i18n.language,
+      },
+      {
+        onError: (err) => {
+          const axiosError = err as AxiosError<{ message: string }>;
+          const message = axiosError?.response?.data?.message ?? 'auth.login_error';
+
+          if (message === 'auth.errors.email_not_verified') {
+            router.push(`${paths.verifyEmail}?pending=true`);
+            return;
+          }
+
+          if (message.toLowerCase().includes('password')) {
+            setErrorPassword(
+              message === 'Password doesnt meet criteria [8 chars min].'
+                ? t('auth.validation.password_min_length')
+                : t(message)
+            );
+            return;
+          }
+
+          if (message === 'Email address not valid') {
+            setErrorEmail(t('auth.validation.email_invalid'));
+            return;
+          }
+
+          setErrorEmail(t(message));
+        },
+      }
+    );
+  }, [login, email, password, i18n.language, validateEmail, validatePassword, router, paths.verifyEmail, t]);
 
   const renderForm = (
     <Box
@@ -65,20 +115,28 @@ export function SignInView() {
         fullWidth
         name="email"
         label={t('auth.email')}
-        defaultValue={email}
-        onChange={(e) => setEmail(e.target.value)}
+        value={email}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          if (errorEmail) setErrorEmail(null);
+        }}
         sx={{ mb: 3 }}
-        error={!!error && !isEmailNotVerified}
-        helperText={error && !isEmailNotVerified ? t(errorKey ?? 'auth.login_error') : ""}
+        error={!!errorEmail}
+        helperText={errorEmail ?? ""}
       />
 
       <TextField
         fullWidth
         name="password"
         label={t('auth.password')}
-        defaultValue={password}
-        onChange={(e) => setPassword(e.target.value)}
+        value={password}
+        onChange={(e) => {
+          setPassword(e.target.value);
+          if (errorPassword) setErrorPassword(null);
+        }}
         type={showPassword ? "text" : "password"}
+        error={!!errorPassword}
+        helperText={errorPassword ?? ""}
         slotProps={{
           input: {
             endAdornment: (

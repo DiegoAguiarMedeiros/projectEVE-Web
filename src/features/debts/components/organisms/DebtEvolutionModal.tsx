@@ -7,7 +7,8 @@ import { useCurrency } from "src/hooks/useCurrency";
 import { fShortenNumber } from "src/utils/format-number";
 import { Chart, useChart } from "src/shared/ui/organisms/chart";
 import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
-import { getEffectivePaidInstallments } from "src/features/debts/utils/debtUtils";
+import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
+import { getEffectivePaidInstallments, getFirstInstallmentMonthInfo } from "src/features/debts/utils/debtUtils";
 
 type DebtEvolutionModalProps = {
     debt: Debts;
@@ -20,8 +21,14 @@ export function DebtEvolutionModal({ debt, open, onClose }: DebtEvolutionModalPr
     const { symbol, format } = useCurrency();
     const theme = useTheme();
     const { month: selectedMonth, year: selectedYear } = SelectedMonthYearStore();
+    const { data: creditCardsData } = useAllCreditCards();
 
     if (!open) return null;
+
+    const creditCard =
+        debt.debtType === "CreditCard" && debt.creditCardId
+            ? (creditCardsData?.data ?? []).find((c) => c.id === debt.creditCardId)
+            : undefined;
 
     const amount = Number(debt.amount);
     const totalInstallments = Number(debt.installmentsTotal);
@@ -30,12 +37,20 @@ export function DebtEvolutionModal({ debt, open, onClose }: DebtEvolutionModalPr
         realPaidInstallments,
         totalInstallments,
         selectedMonth,
-        selectedYear
+        selectedYear,
+        debt.startDate,
+        Number(debt.paymentDay),
+        creditCard
     );
     const totalValue = amount * totalInstallments;
 
-    const now = new Date();
-    const firstDate = new Date(now.getFullYear(), now.getMonth() - realPaidInstallments, 1);
+    const firstInfo = getFirstInstallmentMonthInfo(
+        realPaidInstallments,
+        Number(debt.paymentDay),
+        debt.startDate,
+        creditCard
+    );
+    const firstDate = new Date(firstInfo.year, firstInfo.month, 1);
 
     // Sliding 12-month window, 2 months before effectivePaid
     const WINDOW = 12;

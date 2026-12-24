@@ -9,6 +9,7 @@ import { Envelopes } from "src/types/Envelopes";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "src/hooks/useCurrency";
 import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
+import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
 import { ItemRow } from "src/shared/ui/molecules/itemList/ItemList";
 import { getEffectivePaidInstallments } from "src/features/debts/utils/debtUtils";
 
@@ -23,6 +24,7 @@ export function DebtPageItem({ debt, envelopes, onDelete, hideDivider }: DebtPag
     const { t } = useTranslation();
     const { symbol } = useCurrency();
     const { month: selectedMonth, year: selectedYear } = SelectedMonthYearStore();
+    const { data: creditCardsData } = useAllCreditCards();
     const { id, description, amount, paymentDay, installmentsPaid, installmentsTotal } = debt;
 
     const [editOpen, setEditOpen] = useState(false);
@@ -31,7 +33,19 @@ export function DebtPageItem({ debt, envelopes, onDelete, hideDivider }: DebtPag
 
     const realPaid = Number(installmentsPaid);
     const total = Number(installmentsTotal);
-    const paid = getEffectivePaidInstallments(realPaid, total, selectedMonth, selectedYear);
+    const creditCard =
+        debt.debtType === "CreditCard" && debt.creditCardId
+            ? (creditCardsData?.data ?? []).find((c) => c.id === debt.creditCardId)
+            : undefined;
+    const paid = getEffectivePaidInstallments(
+        realPaid,
+        total,
+        selectedMonth,
+        selectedYear,
+        debt.startDate,
+        Number(paymentDay),
+        creditCard
+    );
 
     return (
         <>

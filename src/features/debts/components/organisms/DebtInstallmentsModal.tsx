@@ -19,7 +19,8 @@ import { Debts } from "src/types/Debts";
 import { useCurrency } from "src/hooks/useCurrency";
 import { Scrollbar } from "src/shared/ui/atoms/scrollbar";
 import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
-import { getEffectivePaidInstallments, getInstallmentDate } from "src/features/debts/utils/debtUtils";
+import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
+import { getEffectivePaidInstallments, getFirstInstallmentMonthInfo, getInstallmentDate } from "src/features/debts/utils/debtUtils";
 
 type DebtInstallmentsModalProps = {
     debt: Debts;
@@ -31,28 +32,46 @@ export function DebtInstallmentsModal({ debt, open, onClose }: DebtInstallmentsM
     const { t } = useTranslation();
     const { symbol, format } = useCurrency();
     const { month: selectedMonth, year: selectedYear } = SelectedMonthYearStore();
+    const { data: creditCardsData } = useAllCreditCards();
 
     if (!open) return null;
+
+    const creditCard =
+        debt.debtType === "CreditCard" && debt.creditCardId
+            ? (creditCardsData?.data ?? []).find((c) => c.id === debt.creditCardId)
+            : undefined;
 
     const amount = Number(debt.amount);
     const totalInstallments = Number(debt.installmentsTotal);
     const realPaidInstallments = Number(debt.installmentsPaid);
-    const effectivePaid = getEffectivePaidInstallments(realPaidInstallments, totalInstallments, selectedMonth, selectedYear);
+    const paymentDay = Number(debt.paymentDay);
+    const effectivePaid = getEffectivePaidInstallments(
+        realPaidInstallments,
+        totalInstallments,
+        selectedMonth,
+        selectedYear,
+        debt.startDate,
+        paymentDay,
+        creditCard
+    );
 
     const totalValue = amount * totalInstallments;
     const paidValue = amount * effectivePaid;
     const remainingValue = totalValue - paidValue;
 
-    const now = new Date();
-    const offsetFromNow =
-        (selectedYear - now.getFullYear()) * 12 + (selectedMonth - 1 - now.getMonth());
-    const selectedIndex = realPaidInstallments + offsetFromNow;
+    const firstInfo = getFirstInstallmentMonthInfo(
+        realPaidInstallments,
+        paymentDay,
+        debt.startDate,
+        creditCard
+    );
+    const monthsSinceFirst =
+        (selectedYear - firstInfo.year) * 12 + (selectedMonth - 1 - firstInfo.month);
 
     const getStatus = (index: number) => {
         if (effectivePaid >= totalInstallments) return "paid";
-        if (selectedIndex < 0) return "future";
         if (index < effectivePaid) return "paid";
-        if (index === effectivePaid) return "current";
+        if (index === monthsSinceFirst) return "current";
         return "future";
     };
 
@@ -143,7 +162,7 @@ export function DebtInstallmentsModal({ debt, open, onClose }: DebtInstallmentsM
                                     return (
                                         <TableRow key={i}>
                                             <TableCell>#{i + 1}</TableCell>
-                                            <TableCell>{getInstallmentDate(i, realPaidInstallments, Number(debt.paymentDay))}</TableCell>
+                                            <TableCell>{getInstallmentDate(i, realPaidInstallments, Number(debt.paymentDay), debt.startDate, creditCard)}</TableCell>
                                             <TableCell>{symbol} {format(amount)}</TableCell>
                                             <TableCell>
                                                 <Chip

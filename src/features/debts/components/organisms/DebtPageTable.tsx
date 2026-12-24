@@ -33,6 +33,7 @@ import { Envelopes } from "src/types/Envelopes";
 import { Pagination } from "src/types/Pagination";
 import { ITable } from "src/shared/hooks/useTable";
 import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
+import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
 import { getEffectivePaidInstallments, getInstallmentDate } from "src/features/debts/utils/debtUtils";
 import { labelDisplayedRows } from "src/shared/ui/atoms/labelDisplayedRows/LabelDisplayedRows";
 import { DebtSummary } from "src/features/debts/api/DebtsService";
@@ -49,6 +50,7 @@ export function DebtPageTable({ debts, debtSummary, envelopes, table, readOnly =
     const { t, i18n } = useTranslation();
     const { symbol } = useCurrency();
     const { month: selectedMonth, year: selectedYear } = SelectedMonthYearStore();
+    const { data: creditCardsData } = useAllCreditCards();
 
     const [installmentsDebt, setInstallmentsDebt] = useState<Debts | null>(null);
     const [evolutionDebt, setEvolutionDebt] = useState<Debts | null>(null);
@@ -68,22 +70,40 @@ export function DebtPageTable({ debts, debtSummary, envelopes, table, readOnly =
         });
     }, [deleteAllDebtsMutation, table]);
 
+    const getCardForDebt = (row: Debts) =>
+        row.debtType === "CreditCard" && row.creditCardId
+            ? (creditCardsData?.data ?? []).find((c) => c.id === row.creditCardId)
+            : undefined;
+
     const getNextPaymentDate = (row: Debts): string => {
         const realPaid = Number(row.installmentsPaid);
         const total = Number(row.installmentsTotal);
         const paymentDay = Number(row.paymentDay);
-        const effectivePaid = getEffectivePaidInstallments(realPaid, total, selectedMonth, selectedYear);
+        const creditCard = getCardForDebt(row);
+        const effectivePaid = getEffectivePaidInstallments(
+            realPaid,
+            total,
+            selectedMonth,
+            selectedYear,
+            row.startDate,
+            paymentDay,
+            creditCard
+        );
         if (effectivePaid >= total) return "-";
-        return getInstallmentDate(effectivePaid, realPaid, paymentDay);
+        return getInstallmentDate(effectivePaid, realPaid, paymentDay, row.startDate, creditCard);
     };
 
     const renderRow = (row: Debts) => {
         const { id, description, amount, installmentsPaid, installmentsTotal } = row;
+        const creditCard = getCardForDebt(row);
         const effectivePaid = getEffectivePaidInstallments(
             Number(installmentsPaid),
             Number(installmentsTotal),
             selectedMonth,
-            selectedYear
+            selectedYear,
+            row.startDate,
+            Number(row.paymentDay),
+            creditCard
         );
 
         return (
@@ -135,7 +155,10 @@ export function DebtPageTable({ debts, debtSummary, envelopes, table, readOnly =
             Number(debt.installmentsPaid),
             Number(debt.installmentsTotal),
             selectedMonth,
-            selectedYear
+            selectedYear,
+            debt.startDate,
+            Number(debt.paymentDay),
+            getCardForDebt(debt)
         ) < Number(debt.installmentsTotal)
     );
 

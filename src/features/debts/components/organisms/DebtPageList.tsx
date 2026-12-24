@@ -13,6 +13,7 @@ import { ITable } from "src/shared/hooks/useTable";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "src/hooks/useCurrency";
 import { SelectedMonthYearStore } from "src/store/useSelectedMonthYearStore";
+import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
 import { getEffectivePaidInstallments } from "src/features/debts/utils/debtUtils";
 import { InfiniteList } from "src/shared/ui/organisms/infiniteList/InfiniteList";
 import { DebtSummary } from "src/features/debts/api/DebtsService";
@@ -29,8 +30,14 @@ export function DebtPageList({ debts, debtSummary, table, envelopes, readOnly = 
     const { t } = useTranslation();
     const { symbol } = useCurrency();
     const { month: selectedMonth, year: selectedYear } = SelectedMonthYearStore();
+    const { data: creditCardsData } = useAllCreditCards();
     const [addFormOpen, setAddFormOpen] = useState(false);
     const [allItems, setAllItems] = useState<Debts[]>([]);
+
+    const getCardForDebt = (d: Debts) =>
+        d.debtType === "CreditCard" && d.creditCardId
+            ? (creditCardsData?.data ?? []).find((c) => c.id === d.creditCardId)
+            : undefined;
 
     const deleteDebtMutation = useDeleteDebts();
     const handleDelete = useCallback(
@@ -41,7 +48,13 @@ export function DebtPageList({ debts, debtSummary, table, envelopes, readOnly = 
     const fallbackTotalDebt = allItems.reduce((sum, d) => sum + Number(d.amount) * Number(d.installmentsTotal), 0);
     const fallbackTotalPaid = allItems.reduce((sum, d) => {
         const effectivePaid = getEffectivePaidInstallments(
-            Number(d.installmentsPaid), Number(d.installmentsTotal), selectedMonth, selectedYear
+            Number(d.installmentsPaid),
+            Number(d.installmentsTotal),
+            selectedMonth,
+            selectedYear,
+            d.startDate,
+            Number(d.paymentDay),
+            getCardForDebt(d)
         );
         return sum + Number(d.amount) * effectivePaid;
     }, 0);
@@ -88,7 +101,10 @@ export function DebtPageList({ debts, debtSummary, table, envelopes, readOnly = 
                             Number(debt.installmentsPaid),
                             Number(debt.installmentsTotal),
                             selectedMonth,
-                            selectedYear
+                            selectedYear,
+                            debt.startDate,
+                            Number(debt.paymentDay),
+                            getCardForDebt(debt)
                         ) < Number(debt.installmentsTotal)
                     )}
                     keyExtractor={(row) => row.id}
