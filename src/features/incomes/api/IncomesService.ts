@@ -1,4 +1,5 @@
 import { api } from "src/api/client";
+import { generateUuid } from "src/utils/uuid";
 import {
   IncomesPost,
   Incomes,
@@ -7,8 +8,8 @@ import {
 import { GetAllParams } from "src/types/types";
 import { Pagination } from "src/types/Pagination";
 
-export const createIncomes = (data: IncomesPost) =>
-  api.post<Incomes>("/incomes", data);
+export const createIncomes = (data: IncomesPost & { id?: string }) =>
+  api.post<Incomes>("/incomes", { ...data, id: data.id ?? generateUuid() });
 
 
 

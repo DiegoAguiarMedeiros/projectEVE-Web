@@ -1,4 +1,5 @@
 import { api } from "src/api/client";
+import { generateUuid } from "src/utils/uuid";
 import {
   GoalsPost,
   Goals,
@@ -6,8 +7,8 @@ import {
 import { GetAllParams } from "src/types/types";
 import { Pagination } from "src/types/Pagination";
 
-export const createGoals = (data: GoalsPost) =>
-  api.post<Goals>("/goals", data);
+export const createGoals = (data: GoalsPost & { id?: string }) =>
+  api.post<Goals>("/goals", { ...data, id: data.id ?? generateUuid() });
 
 export const listGoals = (params?: GetAllParams) =>
   api.get<Pagination<Goals>>("/goals", { params });

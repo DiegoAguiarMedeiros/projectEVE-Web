@@ -1,4 +1,5 @@
 import { api } from "src/api/client";
+import { generateUuid } from "src/utils/uuid";
 import {
   CreditCardsPost,
   CreditCards,
@@ -6,8 +7,8 @@ import {
 import { GetAllParams } from "src/types/types";
 import { Pagination } from "src/types/Pagination";
 
-export const createCreditCards = (data: CreditCardsPost) =>
-  api.post<CreditCards>("/credit-cards", data);
+export const createCreditCards = (data: CreditCardsPost & { id?: string }) =>
+  api.post<CreditCards>("/credit-cards", { ...data, id: data.id ?? generateUuid() });
 
 export const listCreditCards = (params?: GetAllParams) =>
   api.get<Pagination<CreditCards>>("/credit-cards", { params });

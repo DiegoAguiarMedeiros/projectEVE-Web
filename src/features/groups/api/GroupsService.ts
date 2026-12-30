@@ -1,4 +1,5 @@
 import { api } from "src/api/client";
+import { generateUuid } from "src/utils/uuid";
 import {
   CreateGroupPayload,
   Group,
@@ -21,8 +22,8 @@ export const listGroupInvitations = () =>
 export const respondGroupInvitation = (memberId: string, accept: boolean) =>
   api.post<void>(`/groups/invitations/${memberId}/respond`, { accept });
 
-export const createGroup = (payload: CreateGroupPayload) =>
-  api.post<Group>("/groups", payload);
+export const createGroup = (payload: CreateGroupPayload & { id?: string }) =>
+  api.post<Group>("/groups", { ...payload, id: payload.id ?? generateUuid() });
 
 export const updateGroup = ({ groupId, ...payload }: UpdateGroupPayload) =>
   api.put<Group>(`/groups/${groupId}`, payload);
@@ -42,8 +43,11 @@ export const listGroupSplits = (groupId: string) =>
 export const transferGroupFunds = ({
   groupId,
   ...payload
-}: TransferGroupFundsPayload) =>
-  api.post<GroupTransfer>(`/groups/${groupId}/transfers`, payload);
+}: TransferGroupFundsPayload & { id?: string }) =>
+  api.post<GroupTransfer>(`/groups/${groupId}/transfers`, {
+    ...payload,
+    id: payload.id ?? generateUuid(),
+  });
 
 export const listGroupTransfers = (groupId: string) =>
   api.get<GroupTransfer[]>(`/groups/${groupId}/transfers`);

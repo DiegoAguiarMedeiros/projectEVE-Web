@@ -1,10 +1,11 @@
 import { api } from "src/api/client";
+import { generateUuid } from "src/utils/uuid";
 import { Pagination } from "src/types/Pagination";
 import { ProcessedIncomesPlayload, ProcessedIncomesResponse, ProcessedIncomesMonthResponse, ProcessedIncomes, ProcessedIncomesTotal } from "src/types/ProcessedIncomes";
 import { GetAllParams } from "src/types/types";
 
-export const process = (data: ProcessedIncomesPlayload) =>
-    api.post<ProcessedIncomesResponse>("/processed-incomes", data);
+export const process = (data: ProcessedIncomesPlayload & { id?: string }) =>
+    api.post<ProcessedIncomesResponse>("/processed-incomes", { ...data, id: data.id ?? generateUuid() });
 
 export const processAll = (data: { month: number; year: number }) =>
     api.post<void>("/processed-incomes/process-all", data);

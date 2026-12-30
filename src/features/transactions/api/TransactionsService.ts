@@ -1,4 +1,5 @@
 import { api } from "src/api/client";
+import { generateUuid } from "src/utils/uuid";
 import {
   PaymentMethod,
   TransactionEntry,
@@ -10,8 +11,19 @@ import {
 import { GetAllParams } from "src/types/types";
 import { Pagination } from "src/types/Pagination";
 
-export const createTransactions = (data: TransactionsPost) =>
-  api.post<Transactions>("/transactions", data);
+export const createTransactions = (data: TransactionsPost & { id?: string }) =>
+  api.post<Transactions>("/transactions", {
+    ...data,
+    id: data.id ?? generateUuid(),
+    ...(Array.isArray(data.entries)
+      ? {
+          entries: data.entries.map((entry) => ({
+            ...entry,
+            id: entry.id ?? generateUuid(),
+          })),
+        }
+      : {}),
+  });
 
 export const listTransactions = (params?: GetAllParams) =>
   api.get<Pagination<Transactions>>("/transactions", { params });
@@ -47,6 +59,7 @@ export const getUpcomingPendingPayments = (params?: GetAllParams) =>
   api.get<Pagination<Transactions>>(`/transactions/upcoming-pending`, { params });
 
 export const addTransactionEntry = (data: {
+  id?: string;
   transactionId: string;
   amount: number | string;
   date: string;
@@ -56,6 +69,7 @@ export const addTransactionEntry = (data: {
   creditCardId?: string;
 }) =>
   api.post<TransactionEntry>(`/transactions/${data.transactionId}/entries`, {
+    id: data.id ?? generateUuid(),
     amount: Number(data.amount),
     date: data.date,
     note: data.note,

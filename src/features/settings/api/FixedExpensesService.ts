@@ -1,4 +1,5 @@
 import { api } from "src/api/client";
+import { generateUuid } from "src/utils/uuid";
 import {
   FixedExpensesPost,
   FixedExpenses,
@@ -6,8 +7,8 @@ import {
 import { GetAllParams } from "src/types/types";
 import { Pagination } from "src/types/Pagination";
 
-export const createFixedExpenses = (data: FixedExpensesPost) =>
-  api.post<FixedExpenses>("/fixed-expenses", data);
+export const createFixedExpenses = (data: FixedExpensesPost & { id?: string }) =>
+  api.post<FixedExpenses>("/fixed-expenses", { ...data, id: data.id ?? generateUuid() });
 
 export const listFixedExpenses = (params?: GetAllParams) =>
   api.get<Pagination<FixedExpenses>>("/fixed-expenses", { params });

@@ -1,4 +1,5 @@
 import { api } from "src/api/client";
+import { generateUuid } from "src/utils/uuid";
 import {
   EnvelopesPost,
   Envelopes,
@@ -6,8 +7,8 @@ import {
 import { GetAllParams } from "src/types/types";
 import { Pagination } from "src/types/Pagination";
 
-export const createEnvelopes = (data: EnvelopesPost) =>
-  api.post<Envelopes>("/envelopes", data);
+export const createEnvelopes = (data: EnvelopesPost & { id?: string }) =>
+  api.post<Envelopes>("/envelopes", { ...data, id: data.id ?? generateUuid() });
 
 
 

@@ -1,4 +1,5 @@
 import { api } from "src/api/client";
+import { generateUuid } from "src/utils/uuid";
 import {
   DebtsPost,
   Debts,
@@ -6,8 +7,8 @@ import {
 import { GetAllParams } from "src/types/types";
 import { Pagination } from "src/types/Pagination";
 
-export const createDebts = (data: DebtsPost) =>
-  api.post<Debts>("/debts", data);
+export const createDebts = (data: DebtsPost & { id?: string }) =>
+  api.post<Debts>("/debts", { ...data, id: data.id ?? generateUuid() });
 
 export const listDebts = (params?: GetAllParams) =>
   api.get<Pagination<Debts>>("/debts", { params });
