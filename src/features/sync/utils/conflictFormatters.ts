@@ -16,7 +16,17 @@ export interface ConflictRecordChip {
   label: string;
   colorDot?: string;
   tone?: ConflictValueTone;
-  icon: "amount" | "envelope" | "date" | "payment" | "card" | "status" | "type";
+  icon:
+    | "amount"
+    | "envelope"
+    | "date"
+    | "payment"
+    | "card"
+    | "status"
+    | "type"
+    | "type_debit"
+    | "type_credit";
+  paymentMethodKey?: string;
 }
 
 export interface EnvelopeLookupItem {
@@ -90,7 +100,10 @@ export function formatConflictFieldValue(
   }
 
   if (CURRENCY_FIELDS.has(field)) {
-    const formatted = fCurrency(value as string | number);
+    const formatted = fCurrency(value as string | number, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
     return { text: formatted || String(value) };
   }
 
@@ -122,8 +135,12 @@ export function formatConflictFieldValue(
 
   if (field === "paymentMethod") {
     const raw = String(value);
+    const key = raw.startsWith("envelope.transaction.payment_method.")
+      ? raw
+      : `envelope.transaction.payment_method.${raw}`;
+    const fallback = raw.replace(/^envelope\.transaction\.payment_method\./, "");
     return {
-      text: t(`envelope.transaction.payment_method.${raw}`, raw),
+      text: t(key, fallback),
     };
   }
 
@@ -131,7 +148,7 @@ export function formatConflictFieldValue(
     const id = String(value);
     const env = envelopesMap?.[id];
     if (env) {
-      return { text: env.name, colorDot: env.color };
+      return { text: t(env.name, env.name), colorDot: env.color };
     }
     return { text: id.length > 10 ? `${id.slice(0, 8)}…` : id };
   }
@@ -147,8 +164,8 @@ export function formatConflictFieldValue(
 
   if (field === "type") {
     const raw = String(value).toLowerCase();
-    if (raw === "debit") return { text: t("sync.values.type_debit") };
-    if (raw === "credit") return { text: t("sync.values.type_credit") };
+    if (raw === "debit") return { text: t("sync.values.type_debit"), tone: "error" };
+    if (raw === "credit") return { text: t("sync.values.type_credit"), tone: "success" };
     if (raw === "both") return { text: t("sync.values.type_both") };
     return { text: String(value) };
   }
@@ -193,11 +210,19 @@ export function getConflictRecordTitle(
     conflict.localSnapshot ||
     conflict.remoteSnapshot ||
     conflict.baseSnapshot;
-  return (
-    snap?.description ||
-    snap?.name ||
-    t(`sync.entities.${conflict.entityType}`, conflict.entityType)
-  );
+  if (snap?.description) {
+    const desc = String(snap.description);
+    if (snap.isTranslatable || desc.includes("|")) {
+      const [key, arg] = desc.split("|");
+      return arg ? t(key, { name: t(arg, arg) }) : t(key, desc);
+    }
+    return desc;
+  }
+  if (snap?.name) {
+    const name = String(snap.name);
+    return t(name, name);
+  }
+  return t(`sync.entities.${conflict.entityType}`, conflict.entityType);
 }
 
 export function getConflictDisplayFields(conflict: SyncConflictDTO): string[] {
@@ -307,8 +332,17 @@ export function extractRecordSummaryChips(
   }
 
   if (snap.paymentMethod) {
+    const raw = String(snap.paymentMethod);
+    const paymentMethodKey = raw.startsWith("envelope.transaction.payment_method.")
+      ? raw
+      : `envelope.transaction.payment_method.${raw}`;
     const val = formatConflictFieldValue("paymentMethod", snap.paymentMethod, ctx);
-    chips.push({ key: "paymentMethod", label: val.text, icon: "payment" });
+    chips.push({
+      key: "paymentMethod",
+      label: val.text,
+      icon: "payment",
+      paymentMethodKey,
+    });
   }
 
   if (snap.creditCardId && ctx.cardsMap?.[String(snap.creditCardId)]) {
@@ -317,8 +351,19 @@ export function extractRecordSummaryChips(
   }
 
   if (snap.type) {
+    const rawType = String(snap.type).toLowerCase();
     const val = formatConflictFieldValue("type", snap.type, ctx);
-    chips.push({ key: "type", label: val.text, icon: "type" });
+    chips.push({
+      key: "type",
+      label: val.text,
+      tone: val.tone,
+      icon:
+        rawType === "debit"
+          ? "type_debit"
+          : rawType === "credit"
+          ? "type_credit"
+          : "type",
+    });
   }
 
   if (

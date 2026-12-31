@@ -17,7 +17,9 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
+import ArrowDownwardRoundedIcon from "@mui/icons-material/ArrowDownwardRounded";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
 import CalendarTodayOutlinedIcon from "@mui/icons-material/CalendarTodayOutlined";
 import CallSplitIcon from "@mui/icons-material/CallSplit";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
@@ -35,6 +37,7 @@ import { useSnackbar } from "notistack";
 import { useTranslation } from "react-i18next";
 import { useListEnvelopes } from "src/features/envelopes/api/useListEnvelopes";
 import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
+import { Iconify } from "src/shared/ui/atoms/iconify";
 import {
   ConflictResolution,
   resolveConflict,
@@ -52,6 +55,21 @@ import {
   getConflictDisplayFields,
   getConflictRecordTitle,
 } from "../utils/conflictFormatters";
+
+const PAYMENT_METHOD_ICONS: Record<string, string> = {
+  "envelope.transaction.payment_method.CreditCard": "solar:card-bold",
+  "envelope.transaction.payment_method.DebitCard": "solar:card-bold",
+  "envelope.transaction.payment_method.Cash": "solar:wallet-money-bold",
+  "envelope.transaction.payment_method.BankTransfer": "solar:transfer-horizontal-bold",
+  "envelope.transaction.payment_method.DirectDebit": "solar:bank-bold",
+  "envelope.transaction.payment_method.Pix": "ic:baseline-pix",
+  "envelope.transaction.payment_method.Ticket": "solar:document-bold",
+  "envelope.transaction.payment_method.Reallocation": "solar:transfer-vertical-bold-duotone",
+};
+
+function isHexColor(color?: string): color is string {
+  return Boolean(color && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(color));
+}
 
 function getToneChipColor(
   tone?: ConflictValueTone
@@ -111,28 +129,160 @@ function renderSummaryChipIcon(chip: ConflictRecordChip) {
   if (chip.colorDot) {
     return (
       <Box
+        component="span"
         sx={{
-          width: 9,
-          height: 9,
+          width: 8,
+          height: 8,
           borderRadius: "50%",
           bgcolor: chip.colorDot,
-          ml: 1,
+          boxShadow: isHexColor(chip.colorDot)
+            ? `0 0 0 2px ${alpha(chip.colorDot, 0.22)}`
+            : undefined,
+          flexShrink: 0,
         }}
       />
     );
   }
   switch (chip.icon) {
     case "date":
-      return <CalendarTodayOutlinedIcon sx={{ fontSize: 14 }} />;
+      return (
+        <CalendarTodayOutlinedIcon
+          sx={{ fontSize: 14, color: "text.secondary", flexShrink: 0 }}
+        />
+      );
     case "card":
-      return <CreditCardOutlinedIcon sx={{ fontSize: 14 }} />;
+      return (
+        <CreditCardOutlinedIcon
+          sx={{ fontSize: 15, color: "text.secondary", flexShrink: 0 }}
+        />
+      );
     case "payment":
-      return <PaymentsOutlinedIcon sx={{ fontSize: 14 }} />;
+      if (chip.paymentMethodKey && PAYMENT_METHOD_ICONS[chip.paymentMethodKey]) {
+        return (
+          <Iconify
+            icon={PAYMENT_METHOD_ICONS[chip.paymentMethodKey]}
+            width={15}
+            sx={{ color: "text.secondary" }}
+          />
+        );
+      }
+      return (
+        <PaymentsOutlinedIcon
+          sx={{ fontSize: 15, color: "text.secondary", flexShrink: 0 }}
+        />
+      );
+    case "type_debit":
+      return <ArrowDownwardRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />;
+    case "type_credit":
+      return <ArrowUpwardRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />;
     case "type":
-      return <SwapVertIcon sx={{ fontSize: 14 }} />;
+      return (
+        <SwapVertIcon
+          sx={{ fontSize: 15, color: "text.secondary", flexShrink: 0 }}
+        />
+      );
     default:
-      return undefined;
+      return null;
   }
+}
+
+function SummaryChip({ chip }: { chip: ConflictRecordChip }) {
+  const icon = renderSummaryChipIcon(chip);
+  const isAmount = chip.icon === "amount";
+  const isDate = chip.icon === "date";
+  const validColorDot = isHexColor(chip.colorDot) ? chip.colorDot : null;
+  const hasTone = Boolean(chip.tone && chip.tone !== "default");
+
+  return (
+    <Box
+      component="span"
+      sx={(theme) => {
+        if (validColorDot) {
+          return {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 0.75,
+            height: 28,
+            px: 1.25,
+            borderRadius: "999px",
+            border: "1px solid",
+            borderColor: alpha(validColorDot, 0.36),
+            bgcolor: alpha(validColorDot, 0.14),
+            color: "text.primary",
+            fontSize: "0.78rem",
+            fontWeight: 600,
+            lineHeight: 1,
+          };
+        }
+
+        if (hasTone) {
+          const paletteKey = getToneChipColor(chip.tone) as
+            | "success"
+            | "warning"
+            | "error"
+            | "info";
+          const paletteColor = theme.palette[paletteKey];
+          return {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 0.75,
+            height: 28,
+            px: 1.25,
+            borderRadius: "999px",
+            border: "1px solid",
+            borderColor: alpha(paletteColor.main, 0.34),
+            bgcolor: alpha(paletteColor.main, 0.14),
+            color:
+              theme.palette.mode === "dark"
+                ? paletteColor.light
+                : paletteColor.dark,
+            fontSize: "0.78rem",
+            fontWeight: 700,
+            lineHeight: 1,
+          };
+        }
+
+        if (isAmount) {
+          return {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 0.75,
+            height: 28,
+            px: 1.25,
+            borderRadius: "999px",
+            border: "1px solid",
+            borderColor: alpha(theme.palette.text.primary, 0.18),
+            bgcolor: alpha(theme.palette.text.primary, 0.08),
+            color: "text.primary",
+            fontSize: "0.78rem",
+            fontWeight: 700,
+            fontVariantNumeric: "tabular-nums",
+            lineHeight: 1,
+          };
+        }
+
+        return {
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 0.75,
+          height: 28,
+          px: 1.25,
+          borderRadius: "999px",
+          border: "1px solid",
+          borderColor: alpha(theme.palette.grey[500], 0.22),
+          bgcolor: alpha(theme.palette.grey[500], 0.1),
+          color: "text.primary",
+          fontSize: "0.78rem",
+          fontWeight: 600,
+          fontVariantNumeric: isDate ? "tabular-nums" : undefined,
+          lineHeight: 1,
+        };
+      }}
+    >
+      {icon}
+      <span>{chip.label}</span>
+    </Box>
+  );
 }
 
 export function SyncConflictsModal() {
@@ -506,22 +656,7 @@ export function SyncConflictsModal() {
                     sx={{ mt: 1.25 }}
                   >
                     {summaryChips.map((chip) => (
-                      <Chip
-                        key={chip.key}
-                        size="small"
-                        icon={renderSummaryChipIcon(chip)}
-                        label={chip.label}
-                        color={chip.tone ? getToneChipColor(chip.tone) : "default"}
-                        variant={chip.tone ? "filled" : "outlined"}
-                        sx={{
-                          fontWeight: 600,
-                          color: chip.tone ? undefined : "text.primary",
-                          bgcolor: (theme) =>
-                            chip.tone
-                              ? undefined
-                              : alpha(theme.palette.background.paper, 0.8),
-                        }}
-                      />
+                      <SummaryChip key={chip.key} chip={chip} />
                     ))}
                   </Stack>
                 )}
