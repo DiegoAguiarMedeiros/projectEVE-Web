@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   AlertTitle,
@@ -11,6 +11,7 @@ import {
   DialogTitle,
   Fab,
   IconButton,
+  MenuItem,
   Paper,
   Stack,
   TextField,
@@ -23,6 +24,7 @@ import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
 import CalendarTodayOutlinedIcon from "@mui/icons-material/CalendarTodayOutlined";
 import CallSplitIcon from "@mui/icons-material/CallSplit";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
 import CloseIcon from "@mui/icons-material/Close";
 import CloudOutlinedIcon from "@mui/icons-material/CloudOutlined";
 import CreditCardOutlinedIcon from "@mui/icons-material/CreditCardOutlined";
@@ -31,13 +33,18 @@ import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import RestoreIcon from "@mui/icons-material/Restore";
 import SmartphoneOutlinedIcon from "@mui/icons-material/SmartphoneOutlined";
+import SwapHorizRoundedIcon from "@mui/icons-material/SwapHorizRounded";
 import SwapVertIcon from "@mui/icons-material/SwapVert";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
 import { useTranslation } from "react-i18next";
+import { transferEnvelopeBalance } from "src/features/envelopes/api/EnvelopesService";
 import { useListEnvelopes } from "src/features/envelopes/api/useListEnvelopes";
+import { useListEnvelopesWithAmount } from "src/features/envelopes/api/useListEnvelopesWithAmount";
 import { useAllCreditCards } from "src/features/settings/api/useAllCreditCards";
+import { CurrencyInput } from "src/shared/ui/molecules/CurrencyInput";
 import { Iconify } from "src/shared/ui/atoms/iconify";
+import { fCurrency } from "src/utils/format-number";
 import {
   ConflictResolution,
   resolveConflict,
@@ -49,6 +56,7 @@ import {
   ConflictValueTone,
   CreditCardLookupItem,
   EnvelopeLookupItem,
+  extractBudgetReallocationContext,
   extractRecordSummaryChips,
   formatConflictFieldValue,
   FormattedConflictValue,
@@ -328,6 +336,11 @@ export function SyncConflictsModal() {
     Record<string, "local" | "remote">
   >({});
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
+  const [fromEnvelopeId, setFromEnvelopeId] = useState("");
+  const [reallocAmount, setReallocAmount] = useState("");
+  const [reallocError, setReallocError] = useState<string | null>(null);
+  const [reallocating, setReallocating] = useState(false);
+  const autoFilledKeyRef = useRef<string>("");
 
   const activeConflict = useMemo(() => {
     if (conflicts.length === 0) return null;
@@ -336,12 +349,103 @@ export function SyncConflictsModal() {
     );
   }, [conflicts, activeIndex]);
 
+  const budgetReallocCtx = useMemo(
+    () =>
+      activeConflict ? extractBudgetReallocationContext(activeConflict) : null,
+    [activeConflict]
+  );
+
+  const nowDate = new Date();
+  const { data: monthlyEnvelopesData } = useListEnvelopesWithAmount(
+    budgetReallocCtx?.year ?? nowDate.getFullYear(),
+    budgetReallocCtx?.month ?? nowDate.getMonth() + 1,
+    Boolean(isModalOpen && budgetReallocCtx)
+  );
+
+  const monthlyEnvelopes = useMemo(() => {
+    const monthlyList = Array.isArray(monthlyEnvelopesData)
+      ? monthlyEnvelopesData
+      : [];
+    const monthlyById = new Map(monthlyList.map((e) => [e.id, e]));
+    const base =
+      Array.isArray(envelopesData) && envelopesData.length > 0
+        ? envelopesData
+        : monthlyList;
+    return base.map((env) => {
+      const monthly = monthlyById.get(env.id);
+      return {
+        id: env.id,
+        name: env.name,
+        color: env.color,
+        amount: Math.round(Number(monthly?.amount ?? env.amount ?? 0) * 100) / 100,
+      };
+    });
+  }, [envelopesData, monthlyEnvelopesData]);
+
+  const targetEnvelope = useMemo(
+    () =>
+      budgetReallocCtx
+        ? monthlyEnvelopes.find((e) => e.id === budgetReallocCtx.targetEnvelopeId)
+        : undefined,
+    [budgetReallocCtx, monthlyEnvelopes]
+  );
+
+  const currentAvailable = targetEnvelope?.amount ?? 0;
+
+  const activeFields = useMemo(
+    () => (activeConflict ? getConflictDisplayFields(activeConflict) : []),
+    [activeConflict]
+  );
+
+  const effectiveRequired = useMemo(() => {
+    if (!budgetReallocCtx || !activeConflict) return 0;
+    const rawCustom = customValues.amount;
+    if (
+      activeFields.includes("amount") &&
+      rawCustom !== undefined &&
+      rawCustom !== "" &&
+      !Number.isNaN(Number(rawCustom))
+    ) {
+      const customAmt = Number(rawCustom);
+      const prevSnap =
+        activeConflict.remoteSnapshot || activeConflict.baseSnapshot;
+      const prevAmt = Number(prevSnap?.amount ?? 0);
+      const prevCompleted = prevSnap?.status === "transaction.status.completed";
+      const nextStatus =
+        activeConflict.localSnapshot?.status ?? prevSnap?.status;
+      const nextCompleted = nextStatus === "transaction.status.completed";
+      if (activeConflict.action === "CREATE") {
+        return Math.max(0, Math.round(customAmt * 100) / 100);
+      }
+      const oldComp = prevCompleted ? prevAmt : 0;
+      const newComp = nextCompleted ? customAmt : 0;
+      const delta = Math.round((newComp - oldComp) * 100) / 100;
+      return delta > 0 ? delta : Math.max(0, Math.round(customAmt * 100) / 100);
+    }
+    return budgetReallocCtx.requiredDelta;
+  }, [budgetReallocCtx, activeConflict, activeFields, customValues.amount]);
+
+  const missingAmount = useMemo(
+    () => Math.max(0, Math.round((effectiveRequired - currentAvailable) * 100) / 100),
+    [effectiveRequired, currentAvailable]
+  );
+
+  const sourceEnvelopes = useMemo(() => {
+    if (!budgetReallocCtx) return [];
+    return monthlyEnvelopes
+      .filter(
+        (e) =>
+          e.id !== budgetReallocCtx.targetEnvelopeId && Number(e.amount ?? 0) > 0
+      )
+      .sort((a, b) => Number(b.amount ?? 0) - Number(a.amount ?? 0));
+  }, [budgetReallocCtx, monthlyEnvelopes]);
+
   useEffect(() => {
     if (!activeConflict) return;
     const initialChoices: Record<string, "local" | "remote"> = {};
     const initialCustom: Record<string, string> = {};
-    const fields = getConflictDisplayFields(activeConflict);
-    for (const f of fields) {
+    const conflictFields = getConflictDisplayFields(activeConflict);
+    for (const f of conflictFields) {
       initialChoices[f] = "local";
       if (f === "amount" && activeConflict.localSnapshot?.amount !== undefined) {
         initialCustom[f] = String(activeConflict.localSnapshot.amount);
@@ -349,37 +453,68 @@ export function SyncConflictsModal() {
     }
     setFieldChoices(initialChoices);
     setCustomValues(initialCustom);
+    setReallocError(null);
+    setFromEnvelopeId("");
+    setReallocAmount("");
+    autoFilledKeyRef.current = "";
   }, [activeConflict]);
+
+  useEffect(() => {
+    if (!activeConflict || !budgetReallocCtx || sourceEnvelopes.length === 0) {
+      return;
+    }
+    const validCurrent = sourceEnvelopes.find((e) => e.id === fromEnvelopeId);
+    const selectedSource =
+      validCurrent ??
+      sourceEnvelopes.find((e) => Number(e.amount ?? 0) >= missingAmount) ??
+      sourceEnvelopes[0];
+
+    if (!validCurrent && selectedSource) {
+      setFromEnvelopeId(selectedSource.id);
+    }
+
+    const fillKey = `${activeConflict.id}:${selectedSource?.id ?? ""}:${missingAmount}`;
+    if (selectedSource && autoFilledKeyRef.current !== fillKey && missingAmount > 0) {
+      const suggested = Math.min(missingAmount, Number(selectedSource.amount ?? 0));
+      setReallocAmount(suggested > 0 ? suggested.toFixed(2) : "");
+      setReallocError(null);
+      autoFilledKeyRef.current = fillKey;
+    }
+  }, [activeConflict, budgetReallocCtx, sourceEnvelopes, fromEnvelopeId, missingAmount]);
 
   if (conflicts.length === 0) {
     return null;
   }
 
+  const buildCustomPayload = (): Record<string, any> | undefined => {
+    if (!activeConflict) return undefined;
+    const customPayload: Record<string, any> = {
+      ...(activeConflict.remoteSnapshot || {}),
+      ...(activeConflict.autoMergedSnapshot || {}),
+    };
+    const conflictFields = getConflictDisplayFields(activeConflict);
+    for (const f of conflictFields) {
+      if (
+        f === "amount" &&
+        customValues[f] !== undefined &&
+        customValues[f] !== ""
+      ) {
+        customPayload[f] = Number(customValues[f]);
+      } else if (fieldChoices[f] === "remote") {
+        customPayload[f] = activeConflict.remoteSnapshot?.[f];
+      } else {
+        customPayload[f] = activeConflict.localSnapshot?.[f];
+      }
+    }
+    return customPayload;
+  };
+
   const handleResolve = async (resolution: ConflictResolution) => {
     if (!activeConflict) return;
     setSubmitting(true);
     try {
-      let customPayload: Record<string, any> | undefined;
-      if (resolution === "CUSTOM_MERGE") {
-        customPayload = {
-          ...(activeConflict.remoteSnapshot || {}),
-          ...(activeConflict.autoMergedSnapshot || {}),
-        };
-        const fields = getConflictDisplayFields(activeConflict);
-        for (const f of fields) {
-          if (
-            f === "amount" &&
-            customValues[f] !== undefined &&
-            customValues[f] !== ""
-          ) {
-            customPayload[f] = Number(customValues[f]);
-          } else if (fieldChoices[f] === "remote") {
-            customPayload[f] = activeConflict.remoteSnapshot?.[f];
-          } else {
-            customPayload[f] = activeConflict.localSnapshot?.[f];
-          }
-        }
-      }
+      const customPayload =
+        resolution === "CUSTOM_MERGE" ? buildCustomPayload() : undefined;
 
       await resolveConflict(activeConflict.id, {
         resolution,
@@ -397,6 +532,81 @@ export function SyncConflictsModal() {
       enqueueSnackbar(t(msg), { variant: "error" });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleReallocate = async (applyAfter: boolean) => {
+    if (!activeConflict || !budgetReallocCtx) return;
+    const selectedSource = sourceEnvelopes.find((e) => e.id === fromEnvelopeId);
+    if (!selectedSource) {
+      setReallocError(t("envelope.validation.select_target"));
+      return;
+    }
+    const numAmount = Number(reallocAmount);
+    if (!reallocAmount || Number.isNaN(numAmount) || numAmount <= 0) {
+      setReallocError(t("envelope.validation.amount_positive"));
+      return;
+    }
+    if (numAmount > Number(selectedSource.amount ?? 0)) {
+      setReallocError(t("envelope.validation.insufficient_funds"));
+      return;
+    }
+
+    setReallocError(null);
+    setReallocating(true);
+    try {
+      await transferEnvelopeBalance({
+        fromEnvelopeId: selectedSource.id,
+        toEnvelopeId: budgetReallocCtx.targetEnvelopeId,
+        amount: numAmount,
+        year: budgetReallocCtx.year,
+        month: budgetReallocCtx.month,
+      });
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["envelopes"] }),
+        queryClient.refetchQueries({
+          queryKey: ["envelopes", "with-amount", budgetReallocCtx.year, budgetReallocCtx.month],
+        }),
+      ]);
+
+      if (applyAfter) {
+        const customPayload = buildCustomPayload();
+        await resolveConflict(activeConflict.id, {
+          resolution: "CUSTOM_MERGE",
+          customPayload,
+        });
+        removeConflict(activeConflict.id);
+        setActiveIndex(0);
+        queryClient.invalidateQueries();
+        enqueueSnackbar(t("sync.reallocation.success_and_applied"), {
+          variant: "success",
+        });
+      } else {
+        const remainingAfter = Math.max(
+          0,
+          Math.round((missingAmount - numAmount) * 100) / 100
+        );
+        autoFilledKeyRef.current = "";
+        setReallocAmount("");
+        enqueueSnackbar(
+          remainingAfter > 0
+            ? t("sync.reallocation.success_partial", {
+                amount: fCurrency(remainingAfter, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }),
+              })
+            : t("sync.reallocation.success_only"),
+          { variant: "success" }
+        );
+      }
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message || "notifications.envelopes.error_transfer";
+      enqueueSnackbar(t(msg), { variant: "error" });
+    } finally {
+      setReallocating(false);
     }
   };
 
@@ -846,6 +1056,384 @@ export function SyncConflictsModal() {
 
               {activeConflict.conflictKind === "DOMAIN_RULE" && (
                 <Stack spacing={1.5}>
+                  {budgetReallocCtx && (() => {
+                    const targetEnvelopeName = targetEnvelope
+                      ? t(targetEnvelope.name, targetEnvelope.name)
+                      : t("sync.entities.envelopes");
+                    const periodLabel = `${String(budgetReallocCtx.month).padStart(2, "0")}/${budgetReallocCtx.year}`;
+                    const selectedSource = sourceEnvelopes.find(
+                      (e) => e.id === fromEnvelopeId
+                    );
+                    const selectedSourceAvailable = Number(
+                      selectedSource?.amount ?? 0
+                    );
+                    const parsedTransfer = Number(reallocAmount || 0);
+                    const isTransferValid =
+                      Boolean(selectedSource) &&
+                      !Number.isNaN(parsedTransfer) &&
+                      parsedTransfer > 0 &&
+                      parsedTransfer <= selectedSourceAvailable;
+                    const coversDeficit =
+                      isTransferValid && parsedTransfer >= missingAmount;
+                    const fmtMoney = (val: number) =>
+                      fCurrency(val, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      });
+
+                    return (
+                      <Paper
+                        variant="outlined"
+                        sx={(theme) => ({
+                          p: 2,
+                          borderRadius: 2,
+                          borderColor:
+                            missingAmount <= 0
+                              ? alpha(theme.palette.success.main, 0.45)
+                              : alpha(theme.palette.primary.main, 0.35),
+                          bgcolor:
+                            missingAmount <= 0
+                              ? alpha(theme.palette.success.main, 0.08)
+                              : alpha(theme.palette.primary.main, 0.06),
+                        })}
+                      >
+                        <Stack
+                          direction="row"
+                          alignItems="flex-start"
+                          justifyContent="space-between"
+                          spacing={1}
+                          flexWrap="wrap"
+                          useFlexGap
+                        >
+                          <Stack direction="row" spacing={1} alignItems="center">
+                            <Box
+                              sx={(theme) => ({
+                                width: 32,
+                                height: 32,
+                                borderRadius: 1.25,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                bgcolor:
+                                  missingAmount <= 0
+                                    ? alpha(theme.palette.success.main, 0.16)
+                                    : alpha(theme.palette.primary.main, 0.16),
+                                color:
+                                  missingAmount <= 0
+                                    ? "success.main"
+                                    : "primary.main",
+                                flexShrink: 0,
+                              })}
+                            >
+                              {missingAmount <= 0 ? (
+                                <CheckCircleOutlineRoundedIcon fontSize="small" />
+                              ) : (
+                                <SwapHorizRoundedIcon fontSize="small" />
+                              )}
+                            </Box>
+                            <Box>
+                              <Typography variant="subtitle2" fontWeight={700}>
+                                {t("sync.reallocation.title", {
+                                  envelope: targetEnvelopeName,
+                                })}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                {t("sync.reallocation.subtitle")}
+                              </Typography>
+                            </Box>
+                          </Stack>
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            label={periodLabel}
+                            sx={{
+                              height: 22,
+                              fontWeight: 700,
+                              fontVariantNumeric: "tabular-nums",
+                            }}
+                          />
+                        </Stack>
+
+                        {/* Balance metrics */}
+                        <Stack
+                          direction="row"
+                          spacing={1}
+                          flexWrap="wrap"
+                          useFlexGap
+                          sx={{ mt: 1.75 }}
+                        >
+                          <Box
+                            sx={(theme) => ({
+                              px: 1.25,
+                              py: 0.75,
+                              borderRadius: 1.25,
+                              bgcolor: alpha(theme.palette.background.paper, 0.65),
+                              border: "1px solid",
+                              borderColor: "divider",
+                            })}
+                          >
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                              sx={{ display: "block", lineHeight: 1.2 }}
+                            >
+                              {t("sync.reallocation.available")}
+                            </Typography>
+                            <Typography
+                              variant="body2"
+                              fontWeight={700}
+                              sx={{ fontVariantNumeric: "tabular-nums" }}
+                            >
+                              {fmtMoney(currentAvailable)}
+                            </Typography>
+                          </Box>
+
+                          <Box
+                            sx={(theme) => ({
+                              px: 1.25,
+                              py: 0.75,
+                              borderRadius: 1.25,
+                              bgcolor: alpha(theme.palette.background.paper, 0.65),
+                              border: "1px solid",
+                              borderColor: "divider",
+                            })}
+                          >
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                              sx={{ display: "block", lineHeight: 1.2 }}
+                            >
+                              {t("sync.reallocation.required")}
+                            </Typography>
+                            <Typography
+                              variant="body2"
+                              fontWeight={700}
+                              sx={{ fontVariantNumeric: "tabular-nums" }}
+                            >
+                              {fmtMoney(effectiveRequired)}
+                            </Typography>
+                          </Box>
+
+                          <Box
+                            sx={(theme) => ({
+                              px: 1.25,
+                              py: 0.75,
+                              borderRadius: 1.25,
+                              display: "flex",
+                              alignItems: "center",
+                              border: "1px solid",
+                              borderColor:
+                                missingAmount <= 0
+                                  ? alpha(theme.palette.success.main, 0.4)
+                                  : alpha(theme.palette.warning.main, 0.4),
+                              bgcolor:
+                                missingAmount <= 0
+                                  ? alpha(theme.palette.success.main, 0.14)
+                                  : alpha(theme.palette.warning.main, 0.14),
+                              color:
+                                missingAmount <= 0
+                                  ? theme.palette.mode === "dark"
+                                    ? theme.palette.success.light
+                                    : theme.palette.success.dark
+                                  : theme.palette.mode === "dark"
+                                  ? theme.palette.warning.light
+                                  : theme.palette.warning.dark,
+                            })}
+                          >
+                            <Typography
+                              variant="body2"
+                              fontWeight={700}
+                              sx={{ fontVariantNumeric: "tabular-nums" }}
+                            >
+                              {missingAmount <= 0
+                                ? t("sync.reallocation.sufficient")
+                                : t("sync.reallocation.missing", {
+                                    amount: fmtMoney(missingAmount),
+                                  })}
+                            </Typography>
+                          </Box>
+                        </Stack>
+
+                        {missingAmount <= 0 ? (
+                          <Alert
+                            severity="success"
+                            sx={{ mt: 1.75, borderRadius: 1.5 }}
+                          >
+                            {t("sync.reallocation.sufficient_hint", {
+                              envelope: targetEnvelopeName,
+                            })}
+                          </Alert>
+                        ) : sourceEnvelopes.length === 0 ? (
+                          <Alert
+                            severity="info"
+                            sx={{ mt: 1.75, borderRadius: 1.5 }}
+                          >
+                            {t("sync.reallocation.no_source_available", {
+                              period: periodLabel,
+                            })}
+                          </Alert>
+                        ) : (
+                          <Stack spacing={1.5} sx={{ mt: 1.75 }}>
+                            <Box
+                              sx={{
+                                display: "grid",
+                                gridTemplateColumns: { xs: "1fr", sm: "1.4fr 1fr" },
+                                gap: 1.5,
+                              }}
+                            >
+                              <TextField
+                                select
+                                size="small"
+                                fullWidth
+                                label={t("sync.reallocation.source_label")}
+                                value={fromEnvelopeId}
+                                disabled={reallocating || submitting}
+                                onChange={(e) => {
+                                  const nextId = e.target.value;
+                                  setFromEnvelopeId(nextId);
+                                  const nextSrc = sourceEnvelopes.find(
+                                    (env) => env.id === nextId
+                                  );
+                                  if (nextSrc) {
+                                    const suggested = Math.min(
+                                      missingAmount,
+                                      Number(nextSrc.amount ?? 0)
+                                    );
+                                    setReallocAmount(
+                                      suggested > 0 ? suggested.toFixed(2) : ""
+                                    );
+                                    autoFilledKeyRef.current = `${activeConflict.id}:${nextId}:${missingAmount}`;
+                                  }
+                                  setReallocError(null);
+                                }}
+                              >
+                                {sourceEnvelopes.map((env) => (
+                                  <MenuItem key={env.id} value={env.id}>
+                                    <Stack
+                                      direction="row"
+                                      alignItems="center"
+                                      justifyContent="space-between"
+                                      spacing={1.5}
+                                      sx={{ width: "100%" }}
+                                    >
+                                      <Stack
+                                        direction="row"
+                                        alignItems="center"
+                                        spacing={1}
+                                      >
+                                        <Box
+                                          component="span"
+                                          sx={{
+                                            width: 9,
+                                            height: 9,
+                                            borderRadius: "50%",
+                                            bgcolor: isHexColor(env.color)
+                                              ? env.color
+                                              : "primary.main",
+                                            flexShrink: 0,
+                                          }}
+                                        />
+                                        <span>{t(env.name, env.name)}</span>
+                                      </Stack>
+                                      <Typography
+                                        variant="caption"
+                                        color="text.secondary"
+                                        fontWeight={700}
+                                        sx={{ fontVariantNumeric: "tabular-nums" }}
+                                      >
+                                        {fmtMoney(Number(env.amount ?? 0))}
+                                      </Typography>
+                                    </Stack>
+                                  </MenuItem>
+                                ))}
+                              </TextField>
+
+                              <CurrencyInput
+                                size="small"
+                                fullWidth
+                                label={t("sync.reallocation.amount_label")}
+                                value={reallocAmount}
+                                disabled={reallocating || submitting}
+                                onChange={(raw) => {
+                                  setReallocAmount(raw);
+                                  setReallocError(null);
+                                }}
+                                error={Boolean(reallocError)}
+                                helperText={reallocError ?? undefined}
+                              />
+                            </Box>
+
+                            {selectedSource &&
+                              selectedSourceAvailable >= missingAmount &&
+                              Math.abs(parsedTransfer - missingAmount) > 0.009 && (
+                                <Box>
+                                  <Chip
+                                    size="small"
+                                    variant="outlined"
+                                    color="primary"
+                                    label={t("sync.reallocation.use_missing", {
+                                      amount: fmtMoney(missingAmount),
+                                    })}
+                                    onClick={() => {
+                                      setReallocAmount(missingAmount.toFixed(2));
+                                      setReallocError(null);
+                                    }}
+                                  />
+                                </Box>
+                              )}
+
+                            <Stack
+                              direction="row"
+                              spacing={1}
+                              justifyContent="flex-end"
+                              flexWrap="wrap"
+                              useFlexGap
+                            >
+                              {coversDeficit ? (
+                                <>
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="primary"
+                                    disabled={!isTransferValid || reallocating || submitting}
+                                    onClick={() => handleReallocate(false)}
+                                  >
+                                    {t("sync.buttons.reallocate_only")}
+                                  </Button>
+                                  <Button
+                                    size="small"
+                                    variant="contained"
+                                    color="success"
+                                    startIcon={<SwapHorizRoundedIcon />}
+                                    disabled={!isTransferValid || reallocating || submitting}
+                                    onClick={() => handleReallocate(true)}
+                                  >
+                                    {t("sync.buttons.reallocate_and_apply")}
+                                  </Button>
+                                </>
+                              ) : (
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  color="primary"
+                                  startIcon={<SwapHorizRoundedIcon />}
+                                  disabled={!isTransferValid || reallocating || submitting}
+                                  onClick={() => handleReallocate(false)}
+                                >
+                                  {t("sync.buttons.reallocate_amount", {
+                                    amount: fmtMoney(
+                                      isTransferValid ? parsedTransfer : 0
+                                    ),
+                                  })}
+                                </Button>
+                              )}
+                            </Stack>
+                          </Stack>
+                        )}
+                      </Paper>
+                    );
+                  })()}
+
                   {fields.map((field) => {
                     const baseVal = formatConflictFieldValue(
                       field,
@@ -1226,7 +1814,7 @@ export function SyncConflictsModal() {
               <Button
                 variant="outlined"
                 color="inherit"
-                disabled={submitting}
+                disabled={submitting || reallocating}
                 onClick={() => handleResolve("KEEP_REMOTE")}
               >
                 {t("sync.buttons.discard_offline")}
@@ -1234,10 +1822,12 @@ export function SyncConflictsModal() {
               <Button
                 variant="contained"
                 color="primary"
-                disabled={submitting}
+                disabled={submitting || reallocating}
                 onClick={() => handleResolve("CUSTOM_MERGE")}
               >
-                {t("sync.buttons.save_adjusted")}
+                {fields.includes("amount")
+                  ? t("sync.buttons.save_adjusted")
+                  : t("sync.buttons.apply_change")}
               </Button>
             </>
           )}

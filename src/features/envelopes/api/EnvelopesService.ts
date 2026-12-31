@@ -26,3 +26,17 @@ export const updateEnvelopes = (data: Envelopes) =>
 
 export const deleteEnvelopes = (id: string) =>
   api.delete<void>(`/envelopes/${id}`);
+
+export const transferEnvelopeBalance = (data: {
+  fromEnvelopeId: string;
+  toEnvelopeId: string;
+  amount: number;
+  year: number;
+  month: number;
+}) =>
+  api.post("/envelopes/transfer", {
+    ...data,
+    id: generateUuid(),
+    debitTransactionId: generateUuid(),
+    creditTransactionId: generateUuid(),
+  });
